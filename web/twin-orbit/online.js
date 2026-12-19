@@ -1,0 +1,185 @@
+const $ = (id) => document.getElementById(id)
+const valid = /^[0-9A-F]{6}$/
+export function invitation() {
+  const code = location.hash.slice(1).toUpperCase()
+  return valid.test(code) ? code : ''
+}
+
+export function rooms({ modal, menu, unlock, begin, version, onTick, onPause, onResume, onExit, onWait }) {
+  let socket,
+    room,
+    previous = 0,
+    timeout
+  function close() {
+    const old = socket
+    socket = null
+    room = null
+    previous = 0
+    clearTimeout(timeout)
+    old?.close()
+  }
+  function send(message) {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
+  }
+  function ready() {
+    unlock()
+    onWait()
+    send({ type: 'ready' })
+  }
+  function fail(reason) {
+    close()
+    onExit(reason)
+  }
+  function copyLink() {
+    const url = new URL(location.href)
+    url.hash = room.code
+    const input = $('invite')
+    input.value = url.href
+    input.hidden = false
+    input.select()
+    const copy = async () => {
+      try {
+        await navigator.clipboard.writeText(input.value)
+      } catch {
+        if (!document.execCommand('copy')) return '주소를 직접 복사하세요'
+      }
+      return '복사 완료'
+    }
+    const btn = $('copy')
+    copy().then((label) => {
+      btn.textContent = label
+    })
+  }
+  function lobby() {
+    const { flags, seed, code, seat, count } = room
+    const joined = count === 2
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+    modal(
+      '<h2>온라인 대전</h2><div class="room-label">방 코드</div><strong id="roomCode">' +
+        code +
+        '</strong>' +
+        '<p class="room-label">' +
+        (flags & 1 ? '공방전' : '나란히') +
+        ' · 도구 ' +
+        (flags & 2 ? '켜짐' : '꺼짐') +
+        ' · 시드 ' +
+        seed +
+        '</p>' +
+        '<p id="roomStatus" role="status">' +
+        (joined
+          ? '두 명이 모였습니다. 양쪽이 준비하면 시작합니다.'
+          : '상대가 들어오기를 기다리고 있습니다.') +
+        '</p>' +
+        (!joined && local
+          ? '<p class="local-note">이 주소는 이 컴퓨터에서만 열립니다. 다른 기기와 대전하려면 두 기기에서 같은 서버의 네트워크 주소를 여세요.</p>'
+          : '') +
+        '<input id="invite" aria-label="초대 주소" readonly hidden>',
+      [['방 나가기', menu, 'leave'], ...(joined ? [['준비 완료', ready, 'ready']] : [])],
+    )
+    if (!joined && seat === 0) {
+      const button = document.createElement('button')
+      button.id = 'copy'
+      button.textContent = '초대 링크 복사'
+      button.onclick = copyLink
+      $('content').lastChild.append(button)
+    }
+  }
+  function connect(request) {
+    close()
+    unlock()
+    modal('<h2>서버 연결 중…</h2><p>서버가 쉬고 있으면 첫 연결에 1분 정도 걸릴 수 있습니다.</p>', [['취소', menu, 'leave']])
+    const url = new URL('/ws/twin-orbit', window.KICK_GO_SERVER || location.origin)
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+    const unavailable = '대전 서버에 연결할 수 없습니다. 온라인 대전은 쌍궤도 서버에서 열어 주세요.'
+    let ws
+    try {
+      ws = socket = new WebSocket(url)
+    } catch {
+      return fail(unavailable)
+    }
+    timeout = setTimeout(() => fail(unavailable), 90000)
+    ws.onopen = () => {
+      if (socket === ws) send({ ...request, version })
+    }
+    ws.onclose = () => {
+      if (socket === ws) fail(room ? '서버 연결이 끊어졌습니다.' : unavailable)
+    }
+    ws.onmessage = ({ data }) => {
+      if (socket !== ws) return
+      clearTimeout(timeout)
+      const m = JSON.parse(data)
+      if (Array.isArray(m)) {
+        if (!onTick(...m))
+          fail('경기 상태가 일치하지 않아 대전을 중단했습니다. 두 기기에서 새로고침해 주세요.')
+        return
+      }
+      switch (m.type) {
+        case 'unavailable':
+          return fail('없는 방이거나 이미 두 명이 참가한 방입니다.')
+        case 'left':
+          return fail('상대가 방을 나갔습니다.')
+        case 'room':
+          if (!valid.test(m.code) || !Number.isInteger(m.seed)) return fail(unavailable)
+          room = m
+          lobby()
+          break
+        case 'start':
+          previous = 0
+          $('dialog').close()
+          begin({ version, seed: room.seed, flags: room.flags, demo: false, inputs: [], online: true }, false)
+          break
+        case 'pause':
+          previous = 0
+          onPause()
+          break
+        case 'resume':
+          previous = 0
+          onResume()
+          break
+      }
+    }
+  }
+  function choose(seed, flags, invite = '') {
+    modal(
+      '<h2>온라인 대전</h2><p>방을 만들면 선택한 경기 방식과 도구, 시드로 대전합니다. 초대받았다면 방 코드를 입력하세요.</p>' +
+        '<label for="joinCode">방 코드</label><input id="joinCode" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="예시 A3F72B">',
+      [
+        ['취소', menu, 'leave'],
+        ['방 만들기', () => connect({ type: 'create', seed, flags }), 'createRoom'],
+        ['입장', () => connect({ type: 'join', code: $('joinCode').value }), 'joinRoom'],
+      ],
+    )
+    const input = $('joinCode')
+    input.value = invite
+    input.oninput = () => {
+      input.value = input.value.toUpperCase().replace(/[^A-F0-9]/g, '')
+      $('joinRoom').disabled = !valid.test(input.value)
+    }
+    input.oninput()
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        $('joinRoom').click()
+      }
+    }
+    if (invite) $('joinRoom').focus()
+  }
+  return {
+    choose,
+    close,
+    ready,
+    get connected() {
+      return !!socket
+    },
+    get seat() {
+      return room?.seat
+    },
+    pause() {
+      send({ type: 'pause' })
+    },
+    keys(held, hit) {
+      if (previous !== held || hit) send({ type: 'keys', held, hit })
+      previous = held
+    },
+  }
+}

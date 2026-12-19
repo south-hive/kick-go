@@ -1,0 +1,195 @@
+'use strict'
+const { randomBytes } = require('node:crypto')
+const { readFileSync } = require('node:fs')
+const path = require('node:path')
+const { WebSocketServer, WebSocket } = require('ws')
+
+const orbitPath = '/ws/twin-orbit'
+const engine = new WebAssembly.Module(readFileSync(path.join(__dirname, 'web/twin-orbit/engine_bg.wasm')))
+
+function attachTwinOrbit(server) {
+  const allowed = (process.env.ALLOWED_ORIGINS || 'https://south-hive.github.io').split(',').map(s => s.trim())
+  const ws = new WebSocketServer({ noServer: true, maxPayload: 512, perMessageDeflate: false })
+  const rooms = new Map()
+  server.on('upgrade', (req, socket, head) => {
+    if (req.url !== orbitPath) return
+    const origin = req.headers.origin
+    if (
+      (!['http://' + req.headers.host, 'https://' + req.headers.host].includes(origin) && !allowed.includes(origin)) ||
+      ws.clients.size >= 128
+    )
+      return socket.destroy()
+    ws.handleUpgrade(req, socket, head, (client) => ws.emit('connection', client))
+  })
+  function send(p, msg) {
+    if (p.readyState === WebSocket.OPEN) {
+      if (p.bufferedAmount > 65536) return p.terminate()
+      p.send(JSON.stringify(msg))
+    }
+  }
+  function broadcast(room, msg) {
+    for (const p of room.players) send(p, msg)
+  }
+  function clear(room) {
+    for (const p of room.players) {
+      p.ready = false
+      p.held = 0
+      p.hit = 0
+    }
+    room.since = Date.now()
+  }
+  function leave(player) {
+    const room = player.room
+    if (!room) return
+    rooms.delete(room.code)
+    room.game = null
+    for (const p of room.players) {
+      p.room = null
+      if (p !== player) {
+        send(p, { type: 'left' })
+        p.close()
+      }
+    }
+  }
+  function lobby(room) {
+    room.players.forEach((p, seat) =>
+      send(p, {
+        type: 'room',
+        code: room.code,
+        seat,
+        count: room.players.length,
+        seed: room.seed,
+        flags: room.flags,
+      }),
+    )
+  }
+  function handle(p, m) {
+    if (!m || typeof m !== 'object') return p.close(1008)
+    const r = p.room
+    if (!r) {
+      if (m.version !== 3) return p.close(1008, 'version')
+      if (
+        m.type === 'create' &&
+        Number.isInteger(m.flags) &&
+        m.flags >= 0 &&
+        m.flags <= 3 &&
+        Number.isInteger(m.seed) &&
+        m.seed >>> 0 === m.seed
+      ) {
+        let code
+        do {
+          code = randomBytes(3).toString('hex').toUpperCase()
+        } while (rooms.has(code))
+        p.room = { code, players: [p], phase: 'lobby', seed: m.seed, flags: 24 + m.flags, since: Date.now() }
+        rooms.set(code, p.room)
+      } else if (m.type === 'join' && typeof m.code === 'string') {
+        const target = rooms.get(m.code)
+        if (!target || target.players.length !== 1 || target.phase !== 'lobby') {
+          send(p, { type: 'unavailable' })
+          return p.close()
+        }
+        target.players.push(p)
+        p.room = target
+        target.since = Date.now()
+      } else return p.close(1008)
+      lobby(p.room)
+      return
+    }
+    if (r.phase === 'play') {
+      if (
+        m.type === 'keys' &&
+        Number.isInteger(m.held) &&
+        (m.held & 11) === m.held &&
+        Number.isInteger(m.hit) &&
+        (m.hit & 31) === m.hit
+      ) {
+        p.held = m.held
+        p.hit |= m.hit
+      } else if (m.type === 'pause') {
+        r.phase = 'pause'
+        clear(r)
+        broadcast(r, { type: 'pause' })
+      }
+    } else if (m.type === 'ready' && r.players.length === 2 && !p.ready) {
+      p.ready = true
+      if (!r.players.every((x) => x.ready)) return
+      const resume = r.phase === 'pause'
+      if (!resume) {
+        r.game = new WebAssembly.Instance(engine).exports
+        r.game.start(r.seed, r.flags, 0)
+        r.tick = 0
+      }
+      clear(r)
+      r.phase = 'play'
+      r.next = performance.now() + 1000 / 60
+      broadcast(r, { type: resume ? 'resume' : 'start' })
+    }
+  }
+  ws.on('connection', (p) => {
+    p.alive = true
+    p.opened = Date.now()
+    p.messages = 0
+    p.on('pong', () => {
+      p.alive = true
+    })
+    p.on('message', (data, binary) => {
+      if (binary || ++p.messages > 1500) return p.close(1008)
+      try {
+        handle(p, JSON.parse(data))
+      } catch {
+        p.close(1008)
+      }
+    })
+    p.on('error', () => p.terminate())
+    p.on('close', () => leave(p))
+  })
+  const heartbeat = setInterval(() => {
+    for (const p of ws.clients) {
+      if (
+        !p.alive ||
+        (!p.room && Date.now() - p.opened > 10000) ||
+        (p.room && p.room.phase !== 'play' && Date.now() - p.room.since > 600000)
+      )
+        p.terminate()
+      else {
+        p.messages = 0
+        p.alive = false
+        p.ping()
+      }
+    }
+  }, 10000)
+  // The server runs the same Rust engine and sends both logical inputs for each tick.
+  const timer = setInterval(() => {
+    const now = performance.now()
+    for (const r of rooms.values()) {
+      if (r.phase === 'play' && now - r.next > 250) r.next = now
+      while (r.phase === 'play' && now >= r.next) {
+        const [a, b] = r.players.map((p) => {
+          const keys = p.held | p.hit
+          p.hit = 0
+          return keys
+        })
+        r.game.step(a, b, 0)
+        // The fifth u32 of the engine state is the match result.
+        const result = new Uint32Array(r.game.memory.buffer, r.game.state(), 5)[4]
+        broadcast(r, [++r.tick, a, b, result])
+        r.next += 1000 / 60
+        if (result) {
+          r.phase = 'done'
+          clear(r)
+        }
+      }
+    }
+  }, 5)
+  timer.unref()
+  heartbeat.unref()
+  async function close() {
+    clearInterval(timer)
+    clearInterval(heartbeat)
+    for (const p of ws.clients) p.terminate()
+    await new Promise(resolve => ws.close(resolve))
+  }
+  return { rooms, close }
+}
+
+module.exports = { attachTwinOrbit, orbitPath }

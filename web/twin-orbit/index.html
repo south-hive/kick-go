@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#090d24" />
+    <title>쌍궤도 · Twin Orbit</title>
+    <link rel="stylesheet" href="./fonts/noto.css" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="space" aria-hidden="true"></canvas>
+    <img id="pilot" src="./frog.svg" alt="" />
+    <header>
+      <a class="mark" href="../">
+        <svg width="36" height="30" viewBox="0 0 36 30" fill="none" aria-hidden="true">
+          <circle cx="18" cy="15" r="10" fill="#79ffe0" />
+          <ellipse
+            cx="18"
+            cy="15"
+            rx="18"
+            ry="5"
+            transform="rotate(-31 18 15)"
+            stroke="#0b102c"
+            stroke-width="5"
+          />
+          <ellipse
+            cx="18"
+            cy="15"
+            rx="18"
+            ry="5"
+            transform="rotate(-31 18 15)"
+            stroke="#b5fff2"
+            stroke-width="2"
+          /></svg
+        >← 틈의 오락실
+      </a>
+      <nav>
+        <button id="how">게임 방법</button
+        ><button id="settings" aria-label="조작 및 소리 설정">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 7h18M3 17h18" />
+            <circle cx="8" cy="7" r="3" />
+            <circle cx="16" cy="17" r="3" /></svg
+          ><span>설정</span></button
+        ><button id="pause" hidden>Ⅱ 정지</button>
+      </nav>
+    </header>
+    <main id="menu">
+      <div class="logo">
+        <svg class="orbit" viewBox="0 0 500 170" aria-hidden="true">
+          <ellipse
+            cx="250"
+            cy="85"
+            rx="240"
+            ry="48"
+            stroke="#73ffec"
+            stroke-width="3"
+            transform="rotate(-12 250 85)"
+            fill="none"
+          />
+          <path d="M450 0l4 13 14 5-14 4-4 14-5-14-13-4 13-5Z" fill="#fff7ae" />
+        </svg>
+        <h1>쌍궤도</h1>
+        <div>✦ &nbsp; T W I N &nbsp; O R B I T &nbsp; ✦</div>
+      </div>
+      <div class="panel setup">
+        <div class="options">
+          <section>
+            <label>대전 상대</label>
+            <div class="seg" id="opponent">
+              <button class="on">컴퓨터</button><button>한 기기</button><button id="online">온라인</button>
+            </div>
+            <label>난이도 <small id="difficulty">보통</small></label>
+            <div class="seg" id="levels">
+              <button>1</button><button>2</button><button class="on">3</button><button>4</button
+              ><button>5</button>
+            </div>
+          </section>
+          <section>
+            <label>경기 방식</label>
+            <div class="seg" id="mode"><button class="on">공방전</button><button>나란히</button></div>
+            <div class="pair">
+              <div>
+                <label for="tools">도구</label
+                ><button id="tools" role="switch" aria-checked="true"><i></i><b>켜짐</b></button>
+              </div>
+              <div>
+                <label for="seed">시드</label>
+                <div class="seed">
+                  <input id="seed" type="text" inputmode="numeric" maxlength="10" value="2026" /><button
+                    id="dice"
+                    aria-label="무작위 시드"
+                  >
+                    <svg viewBox="0 0 24 24">
+                      <rect x="3" y="3" rx="4" width="18" height="18" />
+                      <path d="M8 8h.1M8 16h.1M16 8h.1M16 16h.1M12 12h.1" stroke-width="3" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+        <button class="primary" id="start" disabled>불러오는 중…</button>
+        <div class="under">
+          <button id="demo">▷ &nbsp;공격 시연</button
+          ><button id="recent" disabled>↻ &nbsp;최근 리플레이</button>
+        </div>
+      </div>
+    </main>
+    <main id="game" hidden>
+      <div id="matchbar"><b id="modeName"></b><span id="clock">00:00</span><span id="seedName"></span></div>
+      <div class="arena">
+        <article id="p0"></article>
+        <div class="link">
+          <strong>VS</strong>
+          <div id="transfer"></div>
+        </div>
+        <article id="p1"></article>
+      </div>
+      <div id="hint"></div>
+      <div id="touch">
+        <button data-key="1" aria-label="왼쪽">◀</button><button data-key="2" aria-label="오른쪽">▶</button
+        ><button data-key="8" aria-label="빠른 낙하">▼</button
+        ><button data-key="4" aria-label="회전">↻</button><button data-key="16">즉시 낙하</button>
+      </div>
+      <div id="demoButtons" hidden>
+        <button id="defend">한 줄로 방어</button><button id="accept">그대로 받기</button>
+      </div>
+    </main>
+    <dialog id="dialog" class="panel"><div id="content"></div></dialog>
+    <script src="../config.js"></script>
+    <script type="module" src="./game.js"></script>
+  </body>
+</html>

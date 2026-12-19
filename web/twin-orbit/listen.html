@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Happy Song · 쌍궤도</title>
+    <link rel="stylesheet" href="./fonts/noto.css" />
+    <link rel="stylesheet" href="./style.css" />
+    <style>
+      body {
+        display: grid;
+        place-items: center;
+        padding: 18px;
+      }
+      main {
+        text-align: center;
+      }
+      main img {
+        width: 74px;
+      }
+      h1 {
+        font: bold 30px/1.2 system-ui;
+        letter-spacing: 0.02em;
+        margin: 14px 0 0;
+        text-shadow: none;
+      }
+      p {
+        font-size: 14px;
+        margin: 9px 0 20px;
+      }
+      #keys {
+        display: block;
+        width: 100%;
+        border-radius: 6px;
+      }
+      .transport {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 18px;
+      }
+      #position {
+        width: 100%;
+        min-width: 0;
+        height: 44px;
+        accent-color: var(--mint);
+        padding: 0;
+        cursor: pointer;
+      }
+      output {
+        color: var(--mint);
+        font: 600 14px monospace;
+      }
+      #play:hover:not(:disabled) {
+        background: #a4ffe8;
+      }
+      button {
+        background: var(--mint);
+        color: #041934;
+        min-width: 84px;
+        padding: 0 8px;
+      }
+      a {
+        display: inline-block;
+        color: var(--muted);
+        padding: 14px 10px 6px;
+        text-decoration: none;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="space" aria-hidden="true"></canvas>
+    <main class="panel">
+      <img src="./frog.svg" alt="" />
+      <h1>Happy Song</h1>
+      <p id="status">쌍궤도 · 피아노 3성부 · 75 BPM</p>
+      <canvas id="keys" width="1050" height="165" aria-label="연주 중인 피아노 건반"></canvas>
+      <div class="transport">
+        <button id="play" disabled>준비 중</button>
+        <input type="range" id="position" value="0" min="0" max="91.2" step="0.01" aria-label="재생 위치" />
+        <output id="time">0:00</output>
+      </div>
+      <a href="./">쌍궤도 열기 →</a>
+    </main>
+    <script type="module" src="./listen.js"></script>
+  </body>
+</html>

@@ -7,6 +7,7 @@ const { WebSocketServer } = require('ws');
 const { Room, VERSION } = require('./multiplayer');
 const { attachNaval } = require('./naval-server');
 const { attachLobby } = require('./lobby-server');
+const { attachTwinOrbit, orbitPath } = require('./twin-orbit-server');
 const L = require('./lobby-rules');
 const Rules = require('./web/rules');
 const Characters = require('./web/characters');
@@ -14,7 +15,16 @@ const files = Object.fromEntries(['lobby.html', 'lobby.css', 'lobby.js', 'index.
 files['/'] = 'index.html';
 files['/ai.js'] = 'ai.js';
 for (const file of ['rules.js','aim-input.js','shot-engine.js','shot-effects.js','naval-reactions.js','character-dialogue.js','characters.js']) files['/'+file]=file;
-const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png' };
+files['/twin-orbit/'] = 'twin-orbit/index.html';
+for (const dir of ['twin-orbit', 'twin-orbit/fonts', 'twin-orbit/fonts/files']) {
+  for (const item of fs.readdirSync(path.join(__dirname, 'web', dir), { withFileTypes: true })) {
+    if (item.isFile() && /^[a-zA-Z0-9_-]+\.(html|js|css|woff2|svg|wasm|orb|txt)$/.test(item.name)) {
+      files['/' + dir + '/' + item.name] = dir + '/' + item.name;
+    }
+  }
+}
+const binaryTypes = { '.wasm': 'application/wasm', '.orb': 'application/octet-stream', '.woff2': 'font/woff2', '.png': 'image/png' };
+const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
 
 function createGameServer({ automatic = true, firstPlayer } = {}) {
   const rooms = new Map();
@@ -22,18 +32,20 @@ function createGameServer({ automatic = true, firstPlayer } = {}) {
     let pathname;
     try { pathname = new URL(req.url, 'http://localhost').pathname; } catch { res.writeHead(400); res.end(); return; }
     if (pathname === '/health') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"ok":true}'); return; }
+    if (pathname === '/twin-orbit') { res.writeHead(302, { Location: '/twin-orbit/' }); res.end(); return; }
     const file = files[pathname];
     if (!file) { res.writeHead(404); res.end('Not found'); return; }
     fs.readFile(path.join(__dirname, 'web', file), (err, data) => {
       if (err) { res.writeHead(500); res.end('Unable to load asset'); return; }
-      res.writeHead(200, { 'Content-Type': types[path.extname(file)] + '; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }); res.end(data);
+      res.writeHead(200, { 'Content-Type': binaryTypes[path.extname(file)] || types[path.extname(file)] + '; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }); res.end(data);
     });
   });
+  const orbit = attachTwinOrbit(server);
   const naval = attachNaval(server);
   const lobby = attachLobby(server,{alkkagi:rooms,naval:naval.rooms});
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
   server.on('upgrade', (req, socket, head) => {
-    if (['/ws/naval','/ws/lobby'].includes(req.url)) return;
+    if (['/ws/naval','/ws/lobby',orbitPath].includes(req.url)) return;
     const origins = (process.env.ALLOWED_ORIGINS || 'https://south-hive.github.io').split(',');
     let ownOrigin = false;
     try { const origin = new URL(req.headers.origin); ownOrigin = origin.host === req.headers.host; } catch {}
@@ -131,12 +143,12 @@ function createGameServer({ automatic = true, firstPlayer } = {}) {
   }, 15000);
   async function close() {
     clearInterval(simulation); clearInterval(maintenance);
-    await lobby.close(); await naval.close();
+    await orbit.close(); await lobby.close(); await naval.close();
     wss.clients.forEach(ws => ws.terminate());
     await new Promise(resolve => wss.close(resolve));
     await new Promise(resolve => server.close(resolve));
   }
-  return { server, rooms, naval, lobby, close, broadcast };
+  return { server, rooms, naval, lobby, orbit, close, broadcast };
 }
 if (require.main === module) {
   const game = createGameServer(), port = Number(process.env.PORT) || 8080;
