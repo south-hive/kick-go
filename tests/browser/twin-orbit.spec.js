@@ -144,7 +144,7 @@ test('prediction uses the live rules without changing the recording or authorita
   await page.goto('/twin-orbit/');
   await expect(page.locator('#start')).toBeEnabled();
   const result = await page.evaluate(async () => {
-    const {Orbit} = await import('/twin-orbit/engine.js?board=4');
+    const {Orbit} = await import('/twin-orbit/engine.js?board=4.1');
     const {Prediction} = await import('/twin-orbit/prediction.js');
     const before = new Orbit(2026, 27, false);
     const state = before.state().join();
@@ -255,7 +255,7 @@ test('stage adapters and effect subscribers cannot alter the deterministic match
   await page.goto('/twin-orbit/');
   await expect(page.locator('#start')).toBeEnabled();
   const result = await page.evaluate(async () => {
-    const {Orbit} = await import('/twin-orbit/engine.js?board=4');
+    const {Orbit} = await import('/twin-orbit/engine.js?board=4.1');
     const {createMatch} = await import('/twin-orbit/match-engine.js');
     const {createStageDirector} = await import('/twin-orbit/stages.js');
     const {nextSeed} = await import('/twin-orbit/rules.js');
@@ -298,7 +298,7 @@ test('tetromino bag, four orientations, replay and switching piece sets on a fix
   await page.reload();
   await expect(page.locator('[data-set="tetromino-v1"]')).toHaveAttribute('aria-pressed','true');
   const data = await page.evaluate(async () => {
-    const { Orbit, shape } = await import('/twin-orbit/engine.js?board=4');
+    const { Orbit, shape } = await import('/twin-orbit/engine.js?board=4.1');
     const game = new Orbit(17, 95, false);
     const ids = [];
     const mask = [];
@@ -355,4 +355,24 @@ test('an old six-piece replay keeps its geometry only until restart', async ({pa
   await expect(page.locator('#p1 .incoming b')).toHaveText('1');
   await page.locator('#defend').click();
   await expect(page.locator('#p1 .stat b')).toHaveText('100');
+});
+
+test('room creation explains a server version mismatch and can retry', async ({ page }) => {
+  let oldServer = true;
+  await page.routeWebSocket('**/ws/twin-orbit', socket => {
+    if (!oldServer) return socket.connectToServer();
+    socket.onMessage(() => socket.close({ code: 1008, reason: 'version' }));
+  });
+  const create = async () => {
+    await page.locator('#online').click();
+    await page.locator('#start').click();
+    await page.locator('#createRoom').click();
+  };
+  await page.goto('/twin-orbit/');
+  await create();
+  await expect(page.locator('#networkError')).toContainText('10×20');
+  oldServer = false;
+  await page.reload();
+  await create();
+  await expect(page.locator('#roomCode')).toHaveText(/^[A-F0-9]{6}$/);
 });

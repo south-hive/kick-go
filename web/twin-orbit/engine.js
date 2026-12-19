@@ -5,7 +5,7 @@ export default async function init({ module_or_path } = {}) {
     api = new WebAssembly.Instance(module).exports
     return
   }
-  const response = await fetch(new URL('./engine_bg.wasm?board=4', import.meta.url))
+  const response = await fetch(new URL('./engine_bg.wasm?board=4.1', import.meta.url))
   if (!response.ok) throw Error('WASM HTTP ' + response.status)
   module = await WebAssembly.compile(await response.arrayBuffer())
   api = new WebAssembly.Instance(module).exports
@@ -39,4 +39,6 @@ export class Orbit {
 export const shape = (k, r) => api.shape(k, r),
   echo = (h) => api.echo(h),
   points = (n, t) => api.points(n, +t),
-  index = (x, y) => api.index(x, y)
+  index = (x, y) => api.index(x, y),
+  echo10 = (h) => api.echo10(h),
+  index10 = (x, y) => api.index10(x, y)

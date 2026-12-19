@@ -1,4 +1,4 @@
-import { rooms, invitation } from './online.js?board=4'
+import { rooms, invitation } from './online.js?board=4.1'
 import { Prediction } from './prediction.js'
 import { setupBoards, draw, rememberNotice } from './draw.js?board=4'
 import { side, resultView, matchView } from './view-model.js?board=4'
@@ -524,7 +524,7 @@ async function load() {
     rules.modes.forEach((mode, i) => {
       $('mode').children[i].textContent = mode.label
     })
-    const engine = await import('./engine.js?board=4')
+    const engine = await import('./engine.js?board=4.1')
     await engine.default()
     const saved = get('pieceSet', rules.id)
     for (const set of rules.sets) {

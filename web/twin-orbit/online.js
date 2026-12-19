@@ -161,8 +161,9 @@ export function rooms({
     ])
     const url = new URL('/ws/twin-orbit', window.KICK_GO_SERVER || location.origin)
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
-    const unavailable = '대전 서버에 연결할 수 없습니다. 온라인 대전은 쌍궤도 서버에서 열어 주세요.'
-    let ws
+    const unavailable = '대전 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'
+    const handshakeError = '서버에서 방 정보를 받지 못했습니다. 두 기기에서 새로고침해 주세요. 계속되면 서버의 10×20 규칙 지원 여부를 확인해 주세요.'
+    let ws, opened = false
     try {
       ws = socket = new WebSocket(url)
     } catch {
@@ -170,19 +171,22 @@ export function rooms({
     }
     timeout = setTimeout(() => fail(unavailable), 90000)
     ws.onopen = () => {
-      if (socket === ws)
-        send({
-          ...request,
-          version: getRules().version,
-          ruleset: setForFlags(request.flags ?? 0).id,
-          sets: getRules().sets.map((s) => s.id),
-          timeline: timelineVersion,
-        })
+      if (socket !== ws) return
+      opened = true
+      clearTimeout(timeout)
+      timeout = setTimeout(() => fail(handshakeError), 8000)
+      send({
+        ...request,
+        version: getRules().version,
+        ruleset: setForFlags(request.flags ?? 0).id,
+        sets: getRules().sets.map((s) => s.id),
+        timeline: timelineVersion,
+      })
     }
     ws.onclose = (event) => {
       if (socket === ws && !room && event.code === 1008)
         return fail('대전 서버가 10×20 규칙을 지원하지 않습니다. 서버 업데이트 후 다시 시도해 주세요.')
-      if (socket === ws) fail(room ? '서버 연결이 끊어졌습니다.' : unavailable)
+      if (socket === ws) fail(room ? '서버 연결이 끊어졌습니다.' : opened ? handshakeError : unavailable)
     }
     ws.onmessage = ({ data }) => {
       if (socket !== ws) return
