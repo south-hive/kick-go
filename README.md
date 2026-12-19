@@ -24,6 +24,15 @@
 
 Render의 기존 `kick-go` 웹 서비스에 `ORBIT_DATABASE_URL`을 서버 전용 환경 변수로 등록합니다. [Supabase 연결 안내](https://supabase.com/docs/guides/database/connecting-to-postgres)의 Session pooler URI를 사용하고 비밀번호의 특수 문자는 URL 인코딩합니다. 클라이언트와 저장소에 접속 정보를 넣지 마세요. TLS 검증과 스키마 생성 권한이 필요합니다. 시작할 때 `db/orbit.sql`을 실행하며 `Orbit records ready`가 로그에 나타납니다. DB가 없거나 연결할 수 없으면 게임과 기기 기록만 사용합니다. 서버 미연결 중 끝난 온라인 경기는 서버 전적에 소급 반영하지 않습니다.
 
+### Supabase HTTPS 연결 옵션
+
+Render에서 IPv4용 DB 주소를 준비하기 어려운 경우 서버는 Supabase의 HTTPS API도 지원합니다. 다음 설정은 서버에서만 사용합니다.
+
+1. 프로젝트의 전용 스키마에 `db/orbit.sql`을 적용하고 `db/orbit-rpc.sql`을 트랜잭션 한 번으로 적용합니다. 이 경로는 서비스 시작 시 테이블을 변경하지 않습니다.
+2. 비밀 저장소에서 무작위 32바이트를 생성해 소문자 16진수 64자로 표시합니다. 이 문자열의 UTF-8 바이트에 대한 SHA-256 값만 `arcade_private.orbit_access`의 `purpose='match-server'` 행에 `digest`로 저장합니다. 토큰 원문을 쿼리나 로그에 넣지 마세요. 키가 없으면 모든 요청이 거부됩니다.
+3. Render 웹 서비스에 `ORBIT_SUPABASE`를 JSON 객체로 저장합니다. `ref`에는 프로젝트 ID, `key`에는 해당 프로젝트의 publishable 키, `token`에는 위에서 생성한 서버 전용 문자열이 들어갑니다. 이 설정이 있으면 `ORBIT_DATABASE_URL`에 우선합니다. 연결을 바꿀 때는 양쪽이 같은 프로젝트인지 확인합니다.
+4. 배포 후 `Orbit records ready (HTTPS)` 로그와 전적 화면의 ‘서버 확정 전적’을 확인합니다. PostgreSQL 테이블 접근 권한은 브라우저에 부여하지 않습니다. API는 미리 정한 작업만 받습니다. `tests/orbit-api.test.js`에서 토큰 거부, 권한, 두 방식 간 조회 결과 일치와 재생 권한을 검사합니다.
+
 ### 조각 규칙 선택
 
 시작 화면에서 조각 규칙을 선택합니다. 마지막 선택은 이 기기에 저장됩니다. 도구는 기본으로 꺼져 있으며 시작 화면에서 켤 수 있습니다. 온라인에서는 방장이 고른 조각과 도구 설정을 양쪽에 적용합니다. 경기 중에는 배경과 블록 스킨을 자유롭게 바꿀 수 있고, 조각 규칙은 다음 경기부터 바꿀 수 있습니다. 새 경기와 공격 시연은 모두 10×20으로 고정됩니다.

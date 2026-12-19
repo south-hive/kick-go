@@ -74,29 +74,29 @@ function makeStore(query) {
       if (!player.id || !player.name) return
       await query(`insert into arcade_private.players (id,nickname) values ($1,$2)
         on conflict (id) do update set nickname=excluded.nickname,updated_at=now()
-        where arcade_private.players.nickname <> excluded.nickname`,[player.id,player.name])
+        where arcade_private.players.nickname <> excluded.nickname`,[player.id,player.name], 'name')
     },
     async record({id,time,players,winner,details,bytes}) {
       if (!players[0] || !players[1] || players[0] === players[1] || !winner) return false
       const replay=bytes ? (await pack(bytes)).toString('base64') : null
       await query(`insert into ${table}(id,finished_at,player_a,player_b,winner,details,replay)
         values ($1,$2,$3,$4,$5,$6::text::jsonb,$7) on conflict(id) do nothing`,
-        [id,new Date(time).toISOString(),...players,winner,JSON.stringify(details),replay])
+        [id,new Date(time).toISOString(),...players,winner,JSON.stringify(details),replay], 'record')
       return true
     },
     async stats(id, rival) {
       const extra=rival ? ' and (player_a=$2 or player_b=$2)' : ''
-      return summary(await query(stats + extra + ' order by finished_at desc,id desc',rival?[id,rival]:[id]))
+      return summary(await query(stats + extra + ' order by finished_at desc,id desc',rival?[id,rival]:[id], 'stats'))
     },
     async history(id, offset=0) {
       const page=await query(`select id, (extract(epoch from finished_at)*1000)::bigint::text as time,
         case when player_a=$1 then 0 else 1 end as seat,winner,details,replay is not null as playable
-        from ${table} where ${mine} order by finished_at desc,id desc limit 11 offset $2`,[id,offset])
+        from ${table} where ${mine} order by finished_at desc,id desc limit 11 offset $2`,[id,offset], 'history')
       return {stats:await this.stats(id), more:page.length>10, rows:page.slice(0,10).map(r=>({...r,time:Number(r.time)}))}
     },
     async replay(id, game) {
       if (!validId.test(game)) return null
-      const [row]=await query(`select details,replay from ${table} where ${mine} and id=$2`,[id,game])
+      const [row]=await query(`select details,replay from ${table} where ${mine} and id=$2`,[id,game], 'replay')
       if (!row?.replay) return null
       const raw=await unpack(Buffer.from(row.replay,'base64'),{maxOutputLength:maxBytes})
       return {...row.details,online:true,packed:raw.toString('base64')}
@@ -108,14 +108,46 @@ function makeStore(query) {
             wins<0 || games<wins || games>2147483647) throw Error('Invalid CPU totals')
         await query(`insert into arcade_private.orbit_cpu as c (player,kind,games,wins) values ($1,$2,$3,$4)
           on conflict(player,kind) do update set games=greatest(c.games,excluded.games),
-          wins=greatest(c.wins,excluded.wins)`,[id,kind,games,wins])
+          wins=greatest(c.wins,excluded.wins)`,[id,kind,games,wins], 'counter')
       }
-      return query('select kind,games,wins from arcade_private.orbit_cpu where player=$1 order by kind',[id])
+      return query('select kind,games,wins from arcade_private.orbit_cpu where player=$1 order by kind',[id], 'cpu')
     }
   }
 }
 
-function connectStore(url=process.env.ORBIT_DATABASE_URL) {
+// On hosts without IPv6, a private server token can authorize fixed operations
+// over the Supabase Data API. SQL text and client-supplied operations never cross it.
+function dataApi({ref,key,token}, send=fetch) {
+  if (!/^[a-z0-9]{20}$/.test(ref) || !/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key) ||
+      !/^[0-9a-f]{64}$/.test(token)) throw Error('Invalid Orbit Data API configuration')
+  const endpoint = 'https://' + ref + '.supabase.co/rest/v1/rpc/twin_orbit_v1'
+  return async function request(_sql, args, op) {
+    const response = await send(endpoint, {
+      method:'POST', redirect:'error', signal:AbortSignal.timeout(5500),
+      headers:{'content-type':'application/json', apikey:key, 'x-orbit-token':token},
+      body:JSON.stringify({op,args}),
+    })
+    if (!response.ok) throw Error('Orbit Data API status ' + response.status)
+    const rows = await response.json()
+    if (!Array.isArray(rows)) throw Error('Unexpected Orbit Data API response')
+    return rows
+  }
+}
+
+function connectStore(url=process.env.ORBIT_DATABASE_URL, api=process.env.ORBIT_SUPABASE) {
+  if (api) {
+    let request
+    try { request = dataApi(JSON.parse(api)) }
+    catch {
+      console.warn('Invalid ORBIT_SUPABASE, using local records only')
+      return null
+    }
+    request(null, [], 'ready').then(rows => {
+      if (!rows[0]?.ready) throw Error()
+      console.log('Orbit records ready (HTTPS)')
+    }).catch(() => console.warn('Orbit Data API check failed'))
+    return makeStore(request)
+  }
   if (!url) return null
   let db
   try {
@@ -134,4 +166,4 @@ function connectStore(url=process.env.ORBIT_DATABASE_URL) {
   init().then(()=>console.log('Orbit records ready')).catch(()=>console.warn('Orbit database initialization failed'))
   return store
 }
-module.exports={identity,Recording,makeStore,connectStore,schema,summary}
+module.exports={identity,Recording,makeStore,connectStore,schema,summary,dataApi}
