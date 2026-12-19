@@ -1,8 +1,8 @@
 import { soundtrack } from './music.js'
-import { rooms, invitation } from './online.js'
+import { rooms, invitation } from './online.js?sync=1'
 import { Prediction } from './prediction.js'
 import { sky } from './space.js'
-import { setupBoards, draw, side, score, rememberNotice } from './draw.js'
+import { setupBoards, draw, side, score, rememberNotice } from './draw.js?sync=1'
 const $ = (id) => document.getElementById(id)
 sky()
 addEventListener('resize', sky)
@@ -133,7 +133,7 @@ function modal(html, buttons) {
 }
 $('how').onclick = () =>
   modal(
-    '<h2>게임 방법</h2><p>한 번에 <em>두 줄 이상</em>을 지우면 마지막 조각이 메운 열을 비워 상대에게 한 줄을 보냅니다. 예고의 빗금이 빈칸입니다. 다음 일반 조각으로 한 줄을 지우면 가장 오래된 예고 하나를 막습니다.</p><p>일반 6줄마다 도구가 등장합니다. 좌우로 겨냥하고 회전으로 메움과 절삭을 바꾼 뒤 즉시 낙하로 확정하세요. 제한 시간은 1.5초입니다. 도구로는 점수나 방어를 얻지 못합니다.</p><p>일반 점수는 100 × 삭제 줄 수²입니다. 두 판이 모두 끝나면 합계가 높은 쪽이 이깁니다. 공방전에서 혼자 남으면 300점을 한 번 받고 계속 플레이합니다. 이미 도착한 예고는 남습니다. 나란히는 공격과 보너스가 없습니다.</p><p>' +
+    '<h2>게임 방법</h2><p>한 번에 <em>두 줄 이상</em>을 지우면 마지막 조각이 메운 열을 비워 상대에게 한 줄을 보냅니다. 예고의 빗금이 빈칸입니다. 온라인에서 비행 시간이 표시되면 공격이 도착한 뒤부터 적용됩니다. 다음 일반 조각으로 한 줄을 지우면 가장 오래된 예고 하나를 막습니다.</p><p>일반 6줄마다 도구가 등장합니다. 좌우로 겨냥하고 회전으로 메움과 절삭을 바꾼 뒤 즉시 낙하로 확정하세요. 제한 시간은 1.5초입니다. 도구로는 점수나 방어를 얻지 못합니다.</p><p>일반 점수는 100 × 삭제 줄 수²입니다. 두 판이 모두 끝나면 합계가 높은 쪽이 이깁니다. 공방전에서 혼자 남으면 300점을 한 번 받고 계속 플레이합니다. 이미 도착한 예고는 남습니다. 나란히는 공격과 보너스가 없습니다.</p><p>' +
       controls() +
       '</p>',
     [
@@ -402,6 +402,7 @@ function start() {
 function begin(record, playback) {
   if (!api || !record || (record.version !== version && !(playback && record.version === 2))) return
   flight = 0
+  deliveries = [[], []]
   unlock()
   clear()
   match?.free()
@@ -423,6 +424,8 @@ function begin(record, playback) {
   $('touch').hidden = replay || tape.demo
   $('modeName').textContent =
     (replay ? '재생 · ' : '') + (tape.demo ? '공격 시연' : tape.flags & 1 ? '공방전' : '나란히')
+  const travel = tape.flags >>> 16
+  if (travel && (tape.flags & 1)) $('modeName').textContent += ' · 비행 ' + travel + '틱'
   $('seedName').textContent = '시드 ' + tape.seed
   $('hint').textContent = tape.demo
     ? '1P 꺾쇠가 두 줄을 완성합니다.'
@@ -535,7 +538,11 @@ function finish() {
 // Keep recordings in server order. Present the guest's board on the left.
 function renderMatch(now) {
   const seat = net.seat
-  if (seat == null) return draw(state, names)
+  if (seat == null) {
+    draw(state, names)
+    if (tape.flags >>> 16) showFlights(state[3])
+    return
+  }
   const view = state.slice()
   if (seat === 1) {
     side(view, 0).set(side(state, 1))
@@ -543,7 +550,7 @@ function renderMatch(now) {
   }
   const local = side(view, 0)
   if (now !== undefined && !local[64]) {
-    const inputs = prediction.forecast(now)
+    const inputs = net.timeline ? Uint8Array.from(net.timeline.history) : prediction.forecast(now)
     const preview = inputs.length && match.preview?.(seat, inputs)
     if (preview) {
       const future = side(preview, seat)
@@ -551,15 +558,29 @@ function renderMatch(now) {
       // Scores, attacks, effects, elimination and tape always use confirmed ticks.
       if (!future[64]) {
         local.set(future.subarray(0, 38))
+        if (net.timeline) local.set(future.subarray(45, 52), 45)
         for (const j of [46, 47, 58, 71]) local[j] = future[j]
       }
     }
   }
   const both = now === undefined || now >= nextOpponentPaint
   if (both) nextOpponentPaint = (now ?? performance.now()) + 50
-  draw(view, seat ? [names[1], names[0]] : names, both)
+  draw(view, seat ? [names[1], names[0]] : names, both, net.timeline?.local)
+  if (net.timeline?.waiting) $('clock').textContent = '동기화 중'
+  if (net.timeline && !net.timeline.frozen) showFlights(net.timeline.local)
 }
-function transfer(i, holes) {
+// Show the destination and time remaining before an incoming row becomes active.
+function showFlights(now) {
+  for (let seat = 0; seat < 2; seat++) {
+    const queue = deliveries[seat]
+    while (queue.length && queue[0] <= now) queue.shift()
+    if (!queue.length) continue
+    const panel = $('p' + (seat ^ (net.seat || 0)))
+    panel.querySelector('.caption').textContent =
+      '접근 ' + queue.length + '줄 · ' + ((queue[0] - now) / 60).toFixed(1) + '초'
+  }
+}
+function transfer(i, holes, duration) {
   if (net.seat === 1) i = 1 - i
   const from = $('p' + i)
     .querySelector('.board')
@@ -584,11 +605,11 @@ function transfer(i, holes) {
       { transform: 'translate(0,0) scale(1.4)' },
       { transform: 'translate(' + (end - start) + 'px,' + (to.top - from.bottom + 66) + 'px) scale(.84)' },
     ],
-    { duration: 650, easing: 'ease-in-out' },
+    { duration, easing: 'ease-in-out' },
   )
   anim.onfinish = () => strip.remove()
 }
-let flight = 0
+let flight = 0, deliveries = [[], []]
 function tick(pair) {
   const t = state[3]
   let a = 0,
@@ -634,7 +655,11 @@ function tick(pair) {
         (side(state, survivor)[63] ? ' · 생존 보너스 +300점' : '')
     }
     if (ev & 1) {
-      transfer(i, board[67])
+      const delay = tape.flags >>> 16
+      const due = state[3] + delay
+      if (delay) deliveries[1 - i].push(due)
+      const left = due - (net.timeline?.local ?? state[3])
+      transfer(i, board[67], delay ? Math.max(1, left) * 1000 / 60 : 650)
       flight = t + 45
       $('transfer').textContent = (net.seat === 1 ? 1 - i : i) ? '◀◀' : '▶▶'
     }
@@ -648,13 +673,14 @@ function tick(pair) {
       ? '한 줄 삭제 · 100점 획득 · 방어 성공'
       : '장애물이 들어오고 판이 한 칸 올라갔습니다.'
   // Several packets can arrive in one frame. Advance every tick but paint once.
-  if (!pair || paused || state[4]) renderMatch()
+  if (!pair || (paused && !net.timeline) || state[4]) renderMatch()
   if (state[4] || (tape.demo && state[3] >= 200) || (replay && state[3] >= tape.inputs.length)) finish()
 }
 let prev = 0,
   acc = 0
 function frame(now) {
   if (live && !paused && net.connected) {
+    net.timeline?.advance(performance.now())
     renderMatch(now)
   } else if (live && !paused && !choice) {
     acc += Math.min(250, Math.max(0, now - prev))
@@ -681,9 +707,11 @@ const net = rooms({
   unlock,
   begin,
   version,
+  timelineVersion: 1,
   onTick(t, a, b, result, ackA, ackB) {
     if (!live || state[3] + 1 !== t) return false
-    prediction.confirm(net.seat ? b : a, net.seat ? ackB : ackA, performance.now())
+    if (!net.timeline)
+      prediction.confirm(net.seat ? b : a, net.seat ? ackB : ackA, performance.now())
     tick([a, b])
     return result === state[4]
   },
@@ -712,7 +740,7 @@ addEventListener('pagehide', () => {
 })
 async function load() {
   try {
-    const engine = await import('./engine.js')
+    const engine = await import('./engine.js?sync=1')
     await engine.default()
     setupBoards(engine.shape)
     api = engine

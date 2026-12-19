@@ -51,7 +51,7 @@ export function rememberNotice(i, b, tick) {
         break
       }
 }
-export function draw(s, names, both = true) {
+export function draw(s, names, both = true, clock = s[3]) {
   for (let i = 0; i < 2; i++) {
     if (i === 1 && !both) continue
     const el = document.querySelector('#p' + i),
@@ -147,7 +147,7 @@ export function draw(s, names, both = true) {
               : '',
     )
   }
-  const time = Math.floor(s[3] / 60)
+  const time = Math.floor(clock / 60)
   set(
     document.querySelector('#clock'),
     [Math.floor(time / 60), time % 60].map((v) => String(v).padStart(2, '0')).join(':'),

@@ -5,7 +5,7 @@ export default async function init({ module_or_path } = {}) {
     api = new WebAssembly.Instance(module).exports
     return
   }
-  const response = await fetch(new URL('./engine_bg.wasm', import.meta.url))
+  const response = await fetch(new URL('./engine_bg.wasm?sync=1', import.meta.url))
   if (!response.ok) throw Error('WASM HTTP ' + response.status)
   module = await WebAssembly.compile(await response.arrayBuffer())
   api = new WebAssembly.Instance(module).exports
@@ -21,7 +21,7 @@ export class Orbit {
   preview(seat, inputs) {
     const wasm = this.api
     if (!wasm.preview) return null // Older cached engine
-    const keys = inputs.subarray(0, 32)
+    const keys = inputs.subarray(0, 96)
     new Uint8Array(wasm.memory.buffer, wasm.preview_inputs(), keys.length).set(keys)
     return new Uint32Array(wasm.memory.buffer, wasm.preview(seat, keys.length), 150).slice()
   }

@@ -1,3 +1,4 @@
+import { Clock, Timeline } from './timeline.js'
 const $ = (id) => document.getElementById(id)
 const valid = /^[0-9A-F]{6}$/
 export function invitation() {
@@ -5,12 +6,21 @@ export function invitation() {
   return valid.test(code) ? code : ''
 }
 
-export function rooms({ modal, menu, unlock, begin, version, onTick, onPause, onResume, onExit, onWait }) {
+export function rooms({ modal, menu, unlock, begin, version, timelineVersion, onTick, onPause, onResume, onExit, onWait }) {
   let socket,
     room,
     previous = 0,
     timeout
+  let clock, timeline, launch, probes, remaining = 0, deferredReady = false
+  function stopClock() {
+    clearTimeout(launch)
+    clearInterval(probes)
+    timeline = null
+    remaining = 0
+  }
   function close() {
+    stopClock()
+    deferredReady = false
     const old = socket
     socket = null
     room = null
@@ -24,7 +34,31 @@ export function rooms({ modal, menu, unlock, begin, version, onTick, onPause, on
   function ready() {
     unlock()
     onWait()
-    send({ type: 'ready' })
+    if (timeline?.frozen) deferredReady = true
+    else calibrate()
+  }
+  function probe() {
+    send({ type: 'clock', sent: performance.now() })
+  }
+  function calibrate() {
+    if (!room.timeline) return send({ type: 'ready' })
+    clock = new Clock()
+    remaining = 3
+    for (let i = 0; i < remaining; i++) probe()
+  }
+  function launchRound(m) {
+    stopClock()
+    previous = 0
+    const start = () => {
+      if (m.type === 'resume') return onResume()
+      $('dialog').close()
+      begin({ version, seed: room.seed, flags: m.flags ?? room.flags, demo: false, inputs: [], online: true }, false)
+    }
+    if (!m.flight) return start()
+    timeline = new Timeline(m, clock, send)
+    probes = setInterval(probe, 4000)
+    // Both clients use the same server epoch, not arrival time.
+    launch = setTimeout(start, Math.max(0, m.startAt - clock.best.offset - performance.now()))
   }
   function fail(reason) {
     close()
@@ -99,7 +133,7 @@ export function rooms({ modal, menu, unlock, begin, version, onTick, onPause, on
     }
     timeout = setTimeout(() => fail(unavailable), 90000)
     ws.onopen = () => {
-      if (socket === ws) send({ ...request, version })
+      if (socket === ws) send({ ...request, version, timeline: timelineVersion })
     }
     ws.onclose = () => {
       if (socket === ws) fail(room ? '서버 연결이 끊어졌습니다.' : unavailable)
@@ -109,7 +143,9 @@ export function rooms({ modal, menu, unlock, begin, version, onTick, onPause, on
       clearTimeout(timeout)
       const m = JSON.parse(data)
       if (Array.isArray(m)) {
-        if (!onTick(...m))
+        const valid = !timeline || timeline.confirm(m[0], m[1 + room.seat])
+        if (m[3]) stopClock()
+        if (!valid || !onTick(...m))
           fail('경기 상태가 일치하지 않아 대전을 중단했습니다. 두 기기에서 새로고침해 주세요.')
         return
       }
@@ -123,18 +159,25 @@ export function rooms({ modal, menu, unlock, begin, version, onTick, onPause, on
           room = m
           lobby()
           break
+        case 'clock':
+          clock.measure(m.sent, m.server, performance.now())
+          if (remaining && --remaining === 0) send({ type: 'ready', rtt: clock.best.rtt })
+          break
         case 'start':
-          previous = 0
-          $('dialog').close()
-          begin({ version, seed: room.seed, flags: room.flags, demo: false, inputs: [], online: true }, false)
+        case 'resume':
+          launchRound(m)
+          break
+        case 'freeze':
+          if (m.run === timeline?.run) timeline.freeze(performance.now())
           break
         case 'pause':
+          stopClock()
           previous = 0
           onPause()
-          break
-        case 'resume':
-          previous = 0
-          onResume()
+          if (deferredReady) {
+            deferredReady = false
+            calibrate()
+          }
           break
       }
     }
@@ -175,9 +218,14 @@ export function rooms({ modal, menu, unlock, begin, version, onTick, onPause, on
       return room?.seat
     },
     pause() {
-      send({ type: 'pause' })
+      send({ type: 'pause', run: timeline?.run })
+      timeline?.freeze(performance.now())
+    },
+    get timeline() {
+      return timeline
     },
     keys(held, hit, prediction) {
+      if (timeline) return timeline.capture(held, hit, performance.now())
       if (previous !== held || hit) {
         const seq = prediction.send(held, hit, performance.now())
         send({ type: 'keys', held, hit, seq })

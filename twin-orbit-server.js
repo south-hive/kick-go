@@ -61,6 +61,7 @@ function attachTwinOrbit(server) {
         count: room.players.length,
         seed: room.seed,
         flags: room.flags,
+        timeline: room.players.every(x => x.timeline),
       }),
     )
   }
@@ -68,6 +69,7 @@ function attachTwinOrbit(server) {
     if (!m || typeof m !== 'object') return p.close(1008)
     const r = p.room
     if (!r) {
+      p.timeline = m.timeline === 1
       if (m.version !== 3) return p.close(1008, 'version')
       if (
         m.type === 'create' &&
@@ -96,6 +98,28 @@ function attachTwinOrbit(server) {
       lobby(p.room)
       return
     }
+    if (m.type === 'clock' && Number.isFinite(m.sent)) {
+      send(p, { type: 'clock', sent: m.sent, server: performance.now() })
+      return
+    }
+    if (r.synced && r.phase === 'play') {
+      if (m.run !== r.run) return // Stale input after pause or rematch
+      if (m.type === 'frames') {
+        if (p.frozen || m.first !== p.through + 1 || !Array.isArray(m.keys) ||
+            !m.keys.length || m.keys.length > 32 ||
+            m.keys.some(k => !Number.isInteger(k) || k < 0 || k > 31) ||
+            p.through + m.keys.length > r.tick + r.flight - 12)
+          return p.close(1008, 'invalid timeline')
+        p.frames.push(...m.keys)
+        p.through += m.keys.length
+      } else if (m.type === 'pause' && !r.stopping) {
+        r.stopping = true
+        broadcast(r, { type: 'freeze', run: r.run })
+      } else if (m.type === 'frozen' && r.stopping) {
+        p.frozen = true
+      }
+      return
+    }
     if (r.phase === 'play') {
       if (
         m.type === 'keys' &&
@@ -113,18 +137,35 @@ function attachTwinOrbit(server) {
         broadcast(r, { type: 'pause' })
       }
     } else if (m.type === 'ready' && r.players.length === 2 && !p.ready) {
+      p.rtt = Number.isFinite(m.rtt) ? Math.max(0, Math.min(1200, m.rtt)) : 0
       p.ready = true
       if (!r.players.every((x) => x.ready)) return
       const resume = r.phase === 'pause'
+      const rtt = Math.max(...r.players.map(x => x.rtt))
       if (!resume) {
+        r.synced = r.players.every(x => x.timeline)
+        // Freeze the travel time for the entire replay, including resumes.
+        r.flight = r.synced ? Math.min(96, Math.max(42, Math.ceil(rtt * 0.09) + 24)) : 0
+        r.flags = (r.flags & 255) | (r.flight << 16)
         r.game = new WebAssembly.Instance(engine).exports
         r.game.start(r.seed, r.flags, 0)
         r.tick = 0
       }
       clear(r)
       r.phase = 'play'
-      r.next = performance.now() + 1000 / 60
-      broadcast(r, { type: resume ? 'resume' : 'start' })
+      r.run = (r.run || 0) + 1
+      r.stopping = false
+      r.startAt = performance.now() + (r.synced ? Math.max(200, rtt + 100) : 0)
+      r.lastProgress = r.startAt
+      r.base = r.tick
+      for (const x of r.players) {
+        x.frames = []
+        x.through = r.tick
+        x.frozen = false
+      }
+      r.next = r.startAt + 1000 / 60
+      broadcast(r, { type: resume ? 'resume' : 'start', flags: r.flags,
+        run: r.run, base: r.base, startAt: r.startAt, flight: r.flight })
     }
   }
   ws.on('connection', (p) => {
@@ -164,9 +205,28 @@ function attachTwinOrbit(server) {
   const timer = setInterval(() => {
     const now = performance.now()
     for (const r of rooms.values()) {
-      if (r.phase === 'play' && now - r.next > 250) r.next = now
+      if (r.phase !== 'play') continue
+      if (r.synced && now - r.lastProgress > 15000) {
+        for (const p of r.players) p.close(1008, 'timeline timeout')
+        continue
+      }
+      if (!r.synced && now - r.next > 250) r.next = now
+      const stopped = r.stopping && r.players.every(p => p.frozen)
+      // No tick is final until both users sealed it. During pause only,
+      // pad the shorter, already frozen stream with neutral inputs.
       while (r.phase === 'play' && now >= r.next) {
+        if (r.synced && !r.players.every(p => p.frames.length)) {
+          if (!stopped) break
+          if (r.players.every(p => !p.frames.length)) {
+            r.phase = 'pause'
+            clear(r)
+            broadcast(r, { type: 'pause' })
+            break
+          }
+        }
+        r.lastProgress = now
         const [a, b] = r.players.map((p) => {
+          if (r.synced) return p.frames.shift() ?? 0
           const keys = p.held | p.hit
           p.hit = 0
           return keys
@@ -175,7 +235,7 @@ function attachTwinOrbit(server) {
         // The fifth u32 of the engine state is the match result.
         const result = new Uint32Array(r.game.memory.buffer, r.game.state(), 5)[4]
         broadcast(r, [++r.tick, a, b, result, r.players[0].seq, r.players[1].seq])
-        r.next += 1000 / 60
+        r.next = r.synced ? r.startAt + (r.tick - r.base + 1) * 1000 / 60 : r.next + 1000 / 60
         if (result) {
           r.phase = 'done'
           clear(r)

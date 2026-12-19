@@ -55,6 +55,7 @@ test('online invite, shared pause and matching Twin Orbit replays', async ({ bro
     await both(page => expect(page.locator('#rematch')).toBeVisible());
     const [a, b] = await both(page => page.evaluate(() => JSON.parse(localStorage.getItem('orbit.tape'))));
     expect(a.inputs.length).toBeGreaterThan(0);
+    expect(a.flags >>> 16).toBeGreaterThanOrEqual(42);
     expect(a).toEqual(b);
     await both(page => page.locator('#rematch').click());
     await both(page => expect(page.locator('dialog')).toBeHidden());
@@ -130,7 +131,7 @@ test('prediction uses the live rules without changing the recording or authorita
   await page.goto('/twin-orbit/');
   await expect(page.locator('#start')).toBeEnabled();
   const result = await page.evaluate(async () => {
-    const {Orbit} = await import('/twin-orbit/engine.js');
+    const {Orbit} = await import('/twin-orbit/engine.js?sync=1');
     const {Prediction} = await import('/twin-orbit/prediction.js');
     const before = new Orbit(2026, 27, false);
     const state = before.state().join();
@@ -158,4 +159,33 @@ test('prediction uses the live rules without changing the recording or authorita
     return 'ok';
   });
   expect(result).toBe('ok');
+});
+
+test('different clocks seal the same tick and stall before an unknown attack', async ({ page }) => {
+  await page.goto('/twin-orbit/');
+  const timelines = await page.evaluate(async () => {
+    const {Clock, Timeline} = await import('/twin-orbit/timeline.js');
+    return [100, 100000].map((origin, i) => {
+      const clock = new Clock();
+      const sent = [];
+      const ping = i ? 180 : 20;
+      clock.measure(origin - ping / 2, 5000, origin + ping / 2);
+      const line = new Timeline({run: 2, startAt: 6000, base: 100, flight: 42}, clock, m => sent.push(m));
+      const start = origin + 1000;
+      for (let ms = 0; ms < 150; ms += i ? 50 : 16) line.advance(start + ms);
+      line.capture(0, 16, start + 155);
+      line.advance(start + 201, true);
+      const inputs = sent.flatMap(m => m.keys);
+      const sealed = [...inputs];
+      for (let n = 0; n < inputs.length; n++) {
+        if (!line.confirm(101 + n, inputs[n])) throw Error('invalid local history');
+      }
+      line.advance(start + 3000);
+      return { sealed, confirmed: line.confirmed, local: line.local, frozen: line.frozen,
+        stop: sent.slice(-3).map(m => m.type), finalBatch: [sent.at(-2).first, sent.at(-2).keys.length] };
+    });
+  });
+  expect(timelines[0]).toEqual(timelines[1]);
+  expect(timelines[0].sealed.indexOf(16)).toBe(9);
+  expect(timelines[0]).toMatchObject({ confirmed: 112, local: 142, frozen: true, stop: ['pause','frames','frozen'], finalBatch: [113,30] });
 });
