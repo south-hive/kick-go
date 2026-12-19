@@ -31,7 +31,7 @@ export function attachEffects(on, { seat, rate, names, play, cue, showSurvivor, 
   })
   on('survivor', ({ player, bonus }) => {
     if (showSurvivor)
-      $('hint').textContent =
+      $('matchNote').textContent =
         names[1 - player] +
         ' 탈락 · ' +
         names[player] +

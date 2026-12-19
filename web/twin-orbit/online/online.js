@@ -283,7 +283,7 @@ export function rooms({
   }
   function choose(seed, flags, invite = '') {
     modal(
-      '<h2>온라인 대전</h2><p>방을 만들면 선택한 경기 방식과 도구, 시드로 대전합니다. 초대받았다면 방 코드를 입력하세요.</p>' +
+      '<h2>온라인 대전</h2><p>방을 만들면 선택한 경기 설정을 사용합니다. 초대받았다면 방 코드를 입력하세요.</p>' +
         '<label for="roomNickname">내 닉네임</label><input id="roomNickname" maxlength="16" autocomplete="off" placeholder="이름 입력">' +
         '<label for="joinCode">방 코드</label><input id="joinCode" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="예시 A3F72B">',
       [

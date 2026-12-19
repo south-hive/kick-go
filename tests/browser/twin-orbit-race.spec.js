@@ -5,8 +5,10 @@ test.use({viewport:{width:1280,height:720}});
 test('score race, pause, finish distance, guest order and reduced motion', async ({page}) => {
   await page.goto('/twin-orbit/');
   await expect(page.locator('#start')).toBeEnabled();
+  await page.click('#openRules');
   await page.locator('#goal button').last().click();
   await page.locator('#targets button').last().click();
+  await page.click('#applyRules');
   await page.locator('#start').click();
   await expect(page.locator('#p0 .remaining')).toContainText('10,000점 남음');
   await expect(page.locator('#p1 .distance')).toContainText('10,000점');
@@ -45,6 +47,7 @@ test('score race, pause, finish distance, guest order and reduced motion', async
 test('attack preview ticks down, queues holes on arrival and replays a defense', async ({page})=>{
   await page.goto('/twin-orbit/');
   await expect(page.locator('#start')).toBeEnabled();
+  await page.click('#watch');
   await page.click('#demo');
   const eta = page.locator('#p1 .eta');
   await expect(eta).toBeVisible();

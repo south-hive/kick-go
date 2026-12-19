@@ -1,3 +1,4 @@
+import { bindings } from '../view/key-guide.js'
 import { keyName } from './input.js?burst=1'
 import { unlock, sound } from '../audio/audio.js'
 const $ = (id) => document.getElementById(id)
@@ -12,6 +13,8 @@ export function connectControls({
   presentation,
   preferences,
   isOnline,
+  canSwitch,
+  switchProfile,
   done,
   escape,
   allowed,
@@ -21,12 +24,11 @@ export function connectControls({
   let bind = -1
   function controls() {
     const { keys } = profile()
-    const describe = (offset) => {
-      const [left, right, up, down, drop] = keys.slice(offset, offset + 5).map(keyName)
-      const trigger = keyName(keys[keys.length === 6 ? 5 : (offset ? 11 : 10)])
-      return `${left} ${right} 이동 · ${up} 회전 · ${down} 빠른 낙하 · ${drop} 즉시 낙하` + (manual() ? ` · ${trigger} 터뜨리기` : '')
-    }
-    return keys.length === 6 ? describe(0) : '1P ' + describe(0) + '　2P ' + describe(5)
+    const players = bindings(keys, manual())
+    return players.map((actions, i) =>
+      (players.length === 1 ? '' : (i+1) + 'P ') +
+      actions.map(([codes, name]) => codes.map(keyName).join(' ') + ' ' + name).join(' · ')
+    ).join('　')
   }
   function settings() {
     bind = -1
@@ -34,7 +36,9 @@ export function connectControls({
     const both = layout.keys.length === 12
     const keyButton = (i, prefix) => `<button data-bind="${i}">${prefix}${keyName(layout.keys[i])}</button>`
     modal(
-      `<h2>조작 및 소리</h2><p><em>${both ? '2인 대전' : isOnline() ? '온라인 대전' : '컴퓨터 대전'}</em> · 바꿀 키를 선택하고 새 키를 누르세요. Esc는 일시정지입니다.</p>` +
+      '<h2>조작 및 소리</h2>' +
+        (canSwitch() ? '<button id="switchProfile">' + (both ? '컴퓨터 · 온라인 키 설정' : '한 기기 2인 키 설정') + '</button>' : '') +
+        `<p><em>${both ? '2인 대전' : isOnline() ? '온라인 대전' : '컴퓨터 대전'}</em> · 바꿀 키를 선택하고 새 키를 누르세요. Esc는 일시정지입니다.</p>` +
         ['왼쪽', '오른쪽', '회전', '빠른 낙하', '즉시 낙하']
           .map(
             (label, i) =>
@@ -66,6 +70,10 @@ export function connectControls({
         ],
       ],
     )
+    if ($('switchProfile')) $('switchProfile').onclick = () => {
+      switchProfile()
+      settings()
+    }
     presentation.bind()
     document.querySelectorAll('[data-bind]').forEach(
       (b) =>
@@ -88,6 +96,7 @@ export function connectControls({
     }
   }
   addEventListener('keydown', (e) => {
+    if ($('ruleDialog').open || $('watchDialog').open) return
     if (e.code === 'Escape') {
       e.preventDefault()
       if (e.repeat) return

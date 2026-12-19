@@ -1,0 +1,165 @@
+/* Pick a match in one action. Only the rule summary is on the home screen. */
+#menu .launch {
+  width:min(600px,100%);
+  padding:24px 24px 10px;
+}
+.playChoices {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:16px;
+}
+.playChoices button {
+  --top:#82ffe2;
+  --base:#43e6cf;
+  --edge:#158882;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:16px;
+  height:104px;
+  text-align:left;
+  background:linear-gradient(155deg,var(--top),var(--base));
+  border:1px solid var(--top);
+  border-radius:13px;
+  color:#0c2140;
+  box-shadow:inset 0 2px #ffffff79,0 5px var(--edge),0 9px 14px #060d238c;
+}
+.playChoices #online {
+  --top:#a5d6ff;
+  --base:#a59aff;
+  --edge:#6358bf;
+}
+.playChoices button:hover:enabled { filter:brightness(1.09); transform:translateY(-2px); }
+.playChoices button:active:enabled { transform:translateY(3px); box-shadow:0 2px var(--edge); }
+.playChoices button svg { width:48px; flex:none; stroke:none; }
+.playChoices strong { display:block; font-size:23px; font-weight:950; letter-spacing:-.6px; }
+.playChoices span span { font-size:14px; font-weight:700; }
+#openRules {
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:10px 18px;
+  height:auto;
+  min-height:52px;
+  margin:23px 0 5px;
+  color:#d4dff9;
+  background:#0d1632;
+  font-size:15px;
+}
+#openRules:hover { background:#1c2c50; }
+#openRules b { color:white; white-space:nowrap; }
+#openRules b span { color:var(--mint); font: bold 21px/1 Arial; vertical-align:-1px; margin-left:5px; }
+#ruleSummary { text-align:left; word-break:keep-all; }
+.otherPlay { display:flex; align-items:center; justify-content:center; gap:12px; }
+.otherPlay button { border-color:transparent; background:transparent; color:#c9d6fd; font-size:15px; }
+.otherPlay button + button { position:relative; }
+.otherPlay button + button::before {
+  content:"";
+  position:absolute;
+  left:-7px;
+  top:15px;
+  height:15px;
+  border-left:1px solid #566188;
+}
+#ruleDialog { width:min(554px,94vw); }
+#ruleDialog > .seg { margin:5px 0 15px; }
+#ruleDialog .seg button { height:44px; }
+#ruleDialog #burstTip { margin:-4px 0 12px; }
+#ruleDialog .race-setup { margin:8px 0; }
+#advanced { margin:8px 0; border-top:1px solid var(--edge); }
+#advanced summary { font-size:14px; padding:11px 0; cursor:pointer; }
+#advanced summary span { margin-left:8px; color:var(--muted); font-size:13px; }
+#advanced .pair { margin-bottom:10px; }
+#ruleDialog .primary { height:48px; font-size:17px; }
+#watchDialog { width:min(370px,94vw); }
+#watchDialog button { display:block; width:100%; margin:10px auto; }
+#watchDialog #closeWatch { background:transparent; border:0; color:#bdc9e9; }
+#switchProfile { height:40px; font-size:14px; color:var(--mint); }
+@media(max-width:570px) {
+  #menu .launch { padding:14px 12px 6px; }
+  .playChoices { gap:10px; }
+  .playChoices button { height:134px; flex-direction:column; text-align:center; padding:4px; gap:4px; }
+  .playChoices button svg { width:42px; }
+  .playChoices strong { font-size:18px; }
+  .playChoices span span { font-size:12px; }
+  #openRules { font-size:12px; padding:8px 10px; margin-top:18px; }
+  .otherPlay button { font-size:13px; padding-inline:8px; }
+  #ruleDialog .seg button { font-size:13px; }
+}
+@media(max-height:550px) and (orientation:landscape) {
+  #menu .launch { padding:12px 14px 3px; }
+  .playChoices button { height:68px; flex-direction:row; gap:10px; }
+  .playChoices strong { font-size:17px; }
+  .playChoices button svg { width:37px; }
+  #openRules { margin:16px 0 0; min-height:44px; }
+}
+
+#seedName, #matchNote:empty, #keyBar:empty { display:none; }
+#keyBar {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  gap:6px 14px;
+}
+.keyRow {
+  --keyLight:var(--mint);
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:8px 19px;
+  align-items:center;
+  background:#080f27f5;
+  border:1px solid #3b4c73;
+  border-radius:11px;
+  padding:9px 18px 12px;
+  color:#f2f6ff;
+  font-size:16px;
+  line-height:1.3;
+  font-weight:740;
+}
+.keyRow + .keyRow { --keyLight:var(--rose); }
+.keyRow b { color:var(--keyLight); }
+.keyRow span { display:flex; align-items:center; gap:6px; white-space:nowrap; }
+.keyRow .trigger { --keyLight:#ffcf66; color:var(--keyLight); }
+#hint kbd, #pause kbd {
+  display:inline-grid;
+  place-items:center;
+  background:linear-gradient(#35456c,#202f52);
+  color:#fff;
+  border:1px solid #8093be;
+  border-radius:5px;
+  box-shadow:0 3px #64759d;
+  min-width:33px;
+  padding:0 8px;
+  height:31px;
+  font:800 16px/1 Arial,'Noto Sans KR Variable',sans-serif;
+  transform:translateY(-1px);
+  transition:transform .12s, background-color .12s, color .12s;
+}
+#hint kbd.arrow { font-size:21px; padding-inline:4px; }
+#hint .trigger kbd { color:#ffe59d; border-color:#ffcc60; box-shadow:0 3px #987230; }
+#hint kbd.held {
+  background:var(--keyLight);
+  color:#101932;
+  border-color:var(--keyLight);
+  box-shadow:0 0 10px color-mix(in srgb,var(--keyLight),transparent 60%);
+  transform:translateY(2px);
+  transition:none;
+}
+#pause kbd { font-size:13px; min-width:0; height:23px; padding:0 5px; box-shadow:0 2px #64759d; }
+#matchNote { background:#0c1531e6; padding:3px 12px; border-radius:6px; }
+#matchNote:not(:empty) + #keyBar:not(:empty) { margin-top:6px; }
+@media(min-width:701px) {
+  #hint { max-width:100%; }
+  #keyBar:has(.keyRow + .keyRow) .keyRow { gap:8px 12px; font-size:14px; padding:7px 12px 10px; }
+  #keyBar:has(.keyRow + .keyRow) kbd { min-width:28px; height:27px; font-size:15px; padding-inline:5px; }
+  #game:has(#keyBar:not(:empty)) { --unit:min(calc((100dvh - 134px - var(--guide-space,55px)) / 16), 3.6vw, 42px); }
+  #game.racing:has(#keyBar:not(:empty)) { --unit:min(calc((100dvh - 214px - var(--guide-space,55px)) / 16), 3.45vw, 42px); }
+}
+@media(pointer:coarse), (max-width:700px) {
+  #keyBar { display:none; }
+  #pause kbd { display:none; }
+}

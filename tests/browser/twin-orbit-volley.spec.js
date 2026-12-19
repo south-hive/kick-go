@@ -7,6 +7,7 @@ test('banked demo intercepts in flight, reverses, then shows a six-row hit', asy
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/twin-orbit/');
   await expect(page.locator('#start')).toBeEnabled();
+  await page.click('#watch');
   await page.click('#volleyDemo');
   await page.waitForSelector('#p0[data-flight="chain"]');
   await page.waitForSelector('#p1[data-flight="counter"]');

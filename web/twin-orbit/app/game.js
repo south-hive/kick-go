@@ -1,15 +1,17 @@
+import { createLauncher } from './launcher.js'
+import { keyGuide } from '../view/key-guide.js'
 import { createRecords, playerNames } from '../online/records.js?records=1'
-import { rooms, invitation } from '../online/online.js?records=1'
+import { rooms, invitation } from '../online/online.js?launcher=1'
 import { Prediction } from '../online/prediction.js'
 import { setupBoards, draw, rememberNotice } from '../view/draw.js?burst=1'
 import { side, resultView, matchView } from '../view/view-model.js?burst=1'
 import { setupRace } from '../view/race.js'
-import { goalFor, ROOM_FLAGS, loadRules, rulesFor, setForFlags, nextSeed, ruleFlags } from '../game/rules.js?burst=1'
+import { goalFor, ROOM_FLAGS, loadRules, rulesFor, setForFlags, nextSeed } from '../game/rules.js?burst=1'
 import { attackSound } from '../audio/attack.js'
 import { attackDemo } from '../game/attack-demo.js'
-import { attachEffects } from '../view/effects.js?burst=1'
+import { attachEffects } from '../view/effects.js?launcher=1'
 import { createPresentation } from '../stages/presentation.js?shuffle=1'
-import { connectControls } from '../input/controls.js?burst=1'
+import { connectControls } from '../input/controls.js?launcher=1'
 import { getAudio, unlock, sound } from '../audio/audio.js'
 import { keyProfiles, createInput } from '../input/input.js?burst=1'
 import { createMatch } from '../game/match-engine.js?burst=1'
@@ -30,18 +32,15 @@ const records = createRecords({ modal, get, save, replay: record => begin(record
 $('bookOpen').onclick = records.book
 const { solo, duo } = keyProfiles(get, save)
 const input = createInput()
+const guide = keyGuide($('keyBar'))
+let editDuo = false
 function profile() {
-  return (live ? tape.online || tape.flags & 4 : cpu || online) ? solo : duo
+  return (live ? !tape.online && !(tape.flags & 4) : editDuo) ? duo : solo
 }
-let rules, selectedSet, previousSeed, activeEffects
+let rules, launcher, previousSeed, activeEffects
 const preferences = { music: get('music', true), effects: get('fx', true) }
 let last = get('tape', null)
-let online = false,
-  cpu = true,
-  modeIndex = 0,
-  tools = false,
-  level = 3,
-  api,
+let api,
   match,
   state,
   tape,
@@ -60,45 +59,7 @@ const presentation = createPresentation({
   },
 })
 const syncMusic = presentation.music
-let goal = 0, drawRace
-function group(id, initial, fn) {
-  const buttons = [...$(id).children]
-  function pick(i) {
-    buttons.forEach((b, j) => {
-      b.classList.toggle('on', i === j)
-      b.setAttribute('aria-pressed', i === j)
-    })
-    fn(i)
-  }
-  buttons.forEach((b, i) => (b.onclick = () => pick(i)))
-  pick(initial)
-}
-group('levels', 2, (i) => {
-  level = i + 1
-  $('difficulty').textContent = ['입문', '쉬움', '보통', '어려움', '전문가'][i]
-})
-group('opponent', 0, (i) => {
-  online = i === 2
-  if (api) $('start').textContent = online ? '온라인 대전 열기' : '▶　대전 시작'
-  cpu = i === 0
-  for (let b of $('levels').children) b.disabled = !cpu
-  $('difficulty').hidden = !cpu
-})
-group('mode', 0, (i) => {
-  modeIndex = i
-  const bank = $('mode').children[i].id === 'burstMode'
-  $('mode').previousElementSibling.textContent = bank ? '줄 모으기' : '경기 방식'
-  $('burstTip').hidden = !bank
-})
-$('tools').onclick = () => {
-  tools = !tools
-  $('tools').setAttribute('aria-checked', tools)
-  $('tools').lastChild.textContent = tools ? '켜짐' : '꺼짐'
-}
-$('dice').onclick = () => ($('seed').value = nextSeed(previousSeed))
-$('seed').oninput = () => {
-  $('seed').value = $('seed').value.replace(/[^0-9]/g, '')
-}
+let drawRace
 function modal(html, buttons) {
   $('content').innerHTML = html + '<div class="actions"></div>'
   const row = $('content').lastChild
@@ -127,18 +88,26 @@ $('how').onclick = () =>
     ],
   )
 function updateHint() {
-  if (live && !replay && !tape.demo && !side(state, 0)[64] && !side(state, 1)[64])
-    $('hint').textContent = controls()
+  guide.reset()
+  if (live) renderMatch()
+}
+function renderKeys(view) {
+  if (replay || tape.demo) return guide.render(null, false, -1)
+  const tools = Number(!!side(view, 0)[58]) |
+    (profile() === duo && side(view, 1)[58] ? 2 : 0)
+  guide.render(profile().keys, rules.manual, tools)
 }
 const { controls, settings, resetBinding } = connectControls({
   profile,
-  manual: () => live ? !!rules.manual : selectedSet?.modes[modeIndex]?.id === 'burst',
+  manual: () => live ? !!rules.manual : launcher?.manual,
   save,
   updateHint,
   modal,
   presentation,
   preferences,
-  isOnline: () => (live ? tape.online : online),
+  isOnline: () => live && tape.online,
+  canSwitch: () => !live,
+  switchProfile: () => { editDuo = !editDuo },
   done: () => {
     if (live) pause()
   },
@@ -167,7 +136,9 @@ function allowed() {
   return live && !paused && !replay && !tape.demo && !$('dialog').open
 }
 function press(id, i, bit) {
-  if (allowed() && (bit !== 32 || rules.manual)) input.press(id, i, bit, net.connected ? sendInput : null)
+  if (!allowed() || (bit === 32 && !rules.manual)) return
+  guide.highlight(id, true)
+  input.press(id, i, bit, net.connected ? sendInput : null)
 }
 function escape() {
   if (net.connected) {
@@ -190,6 +161,7 @@ function sendInput(mask, hit) {
   net.keys(mask, hit, prediction)
 }
 function release(id) {
+  guide.highlight(id, false)
   input.release(id, net.connected && allowed() ? sendInput : null)
 }
 function loseFocus() {
@@ -227,7 +199,7 @@ function pause() {
   paused = true
   syncMusic()
   clear()
-  modal('<h2>일시정지</h2><p>' + controls() + '</p>', [
+  modal('<h2>일시정지</h2><p>' + controls() + '</p><p>시드 ' + tape.seed + '</p>', [
     ['계속하기', resume, 'resume'],
     ['다시 시작', restart, 'restart'],
     ['메뉴', menu, 'back'],
@@ -247,7 +219,6 @@ function restart() {
   if (net.connected) return net.ready()
   if (tape.online) {
     menu()
-    $('online').click()
     net.choose(nextSeed(tape.seed), tape.flags & ROOM_FLAGS)
     return
   }
@@ -266,25 +237,13 @@ function restart() {
 function demo() {
   begin({ version: rules.version, seed: 6, flags: 27 | (42 << 16), demo: true, inputs: [], defend: undefined }, false)
 }
-function start() {
-  const value = $('seed').value.trim()
-  const seed = value === '' ? nextSeed(previousSeed) : Number(value) >>> 0
-  $('seed').value = ''
-  const mode = selectedSet.modes[modeIndex]
-  if (online) return net.choose(seed, ruleFlags(selectedSet, mode, tools, false, 0, goal), invitation())
-  begin(
-    {
-      version: rules.version,
-      seed,
-      flags: ruleFlags(selectedSet, mode, tools, cpu, level, goal) | (mode.attack ? rules.localFlight << 16 : 0),
-      demo: false,
-      inputs: [],
-    },
-    false,
-  )
+function start(seed, flags, online) {
+  if (online) return net.choose(seed, flags, invitation())
+  begin({ version: rules.version, seed, flags, demo: false, inputs: [] }, false)
 }
 function begin(record, playback) {
   if (!api || !record) return
+  $('watchDialog').close()
   try {
     rules = rulesFor(record)
   } catch (error) {
@@ -341,14 +300,15 @@ function begin(record, playback) {
   const travel = tape.flags >>> 16
   $('modeName').title = rules.label + ' · ' + rules.columns + '×' + rules.rows + (travel && tape.flags & 1 ? ' · 비행 ' + travel + '틱' : '')
   $('seedName').textContent = '시드 ' + tape.seed
-  $('hint').textContent = tape.demo
+  guide.reset()
+  $('matchNote').textContent = tape.demo
     ? '1P 꺾쇠가 두 줄을 완성합니다.'
     : replay
       ? '기록된 입력을 재생하고 있습니다.'
-      : controls()
+      : ''
   if (tape.showcase) {
     $('modeName').textContent = tape.counter ? '연쇄 · 역공 시연' : '6줄 공격 시연'
-    $('hint').textContent = tape.counter
+    $('matchNote').textContent = tape.counter
       ? '2P가 3줄을 발사합니다. 1P는 7줄을 터뜨려 3줄을 막고 3줄을 돌려보냅니다.'
       : '1P가 7줄을 터뜨려 6줄을 보냅니다. 도착 후 다음 고정에서 한 줄이 올라옵니다.'
   }
@@ -359,7 +319,6 @@ function begin(record, playback) {
   prev = performance.now()
   acc = 0
 }
-$('start').onclick = start
 $('demo').onclick = demo
 $('volleyDemo').onclick = () => begin(attackDemo(), true)
 $('recent').onclick = async () => {
@@ -381,6 +340,7 @@ $('recent').onclick = async () => {
     for (let i = 12; i < view.byteLength; i += 2) record.inputs.push(view.getUint16(i, true))
     begin(record, true)
   } catch (e) {
+    $('watchDialog').close()
     modal('<h2>리플레이를 불러오지 못했습니다</h2>', [['닫기', menu]])
   }
 }
@@ -456,21 +416,20 @@ function renderMatch(now) {
   drawRace(state)
   const deliveries = activeEffects(clock, state)
   presentation.advance(clock)
-  draw(
-    matchView({
-      state,
-      names,
-      seat,
-      preview,
-      clock,
-      synced: !!timeline,
-      both,
-      deliveries,
-      waiting: timeline?.status(now ?? performance.now()),
-      rules,
-    }),
-    presentation.blocks,
-  )
+  const view = matchView({
+    state,
+    names,
+    seat,
+    preview,
+    clock,
+    synced: !!timeline,
+    both,
+    deliveries,
+    waiting: timeline?.status(now ?? performance.now()),
+    rules,
+  })
+  renderKeys(view.state)
+  draw(view, presentation.blocks)
 }
 function tick(pair) {
   const t = state[3]
@@ -484,12 +443,12 @@ function tick(pair) {
   }
   state = next
   if (tape.demo && t === 50)
-    $('hint').textContent =
+    $('matchNote').textContent =
       '예고 ' +
       ((1 << rules.columns) - 1 - 6) +
       ' · 왼쪽에서 두 번째와 세 번째 칸이 비었습니다. 2P가 대응을 선택합니다.'
   if (tape.demo && t === 120)
-    $('hint').textContent = side(state, 1)[60]
+    $('matchNote').textContent = side(state, 1)[60]
       ? '한 줄 삭제 · 100점 획득 · 방어 성공'
       : '장애물이 들어오고 판이 한 칸 올라갔습니다.'
   // Several packets can arrive in one frame. Advance every tick but paint once.
@@ -566,44 +525,14 @@ async function load() {
   try {
     rules = await loadRules()
     $('how').disabled = false
-    $('pieceSet').setAttribute('aria-label', '조각 규칙 · 10×20 판')
-    rules.modes.forEach((mode, i) => {
-      $('mode').children[i].textContent = mode.label
-    })
     const engine = await import('../engine/engine.js?burst=1')
     await engine.default()
-    // Display order is independent of the shape offsets in the engine.
-    const choices = [...rules.sets].sort((a, b) =>
-      Number(b.id === 'tetromino-v1') - Number(a.id === 'tetromino-v1'))
-    for (const set of choices) {
-      const button = document.createElement('button')
-      button.dataset.set = set.id
-      button.innerHTML =
-        '<i aria-hidden="true"></i><span>' + set.label + ' ' + set.shapes.length + '종</span>'
-      $('pieceSet').append(button)
-    }
-    group('pieceSet', 0, (i) => {
-      selectedSet = setForFlags(choices[i].flag)
-    })
-    group('goal', 0, (i) => {
-      $('targets').hidden = $('targetLabel').hidden = !i
-      goal = 0
-      if (!i) return
-      const lines = i === 1
-      const targets = lines ? rules.goals.lines : rules.goals.points
-      targets.forEach((n, j) => {
-        $('targets').children[j].textContent = n.toLocaleString('ko-KR') + (lines ? '줄' : '점')
-      })
-      group('targets', 0, (j) => { goal = (lines ? 1 : 4) + j })
-    })
+    launcher = createLauncher(rules, () => previousSeed, start)
     api = engine
     $('bookOpen').disabled = false
-    $('start').disabled = false
-    $('start').textContent = online ? '온라인 대전 열기' : '▶　대전 시작'
     menu()
     if (invitation() || new URLSearchParams(location.search).get('online') === '1') {
       $('online').click()
-      start()
       history.replaceState(null, '', location.pathname + location.search)
     }
     requestAnimationFrame(frame)

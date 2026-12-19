@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="./fonts/noto.css" />
     <link rel="stylesheet" href="./view/style.css?records=1" />
     <link rel="stylesheet" href="./view/race.css" />
+    <link rel="stylesheet" href="./view/launcher.css" />
   </head>
   <body>
     <canvas id="space" aria-hidden="true"></canvas>
@@ -44,8 +45,8 @@
             <path d="M3 7h18M3 17h18" />
             <circle cx="8" cy="7" r="3" />
             <circle cx="16" cy="17" r="3" /></svg
-          ><span>설정</span></button
-        ><button id="pause" hidden>Ⅱ 정지</button>
+          ><span>조작 · 소리</span></button
+        ><button id="pause" hidden><kbd>Esc</kbd> 정지</button>
       </nav>
     </header>
     <main id="menu">
@@ -66,64 +67,85 @@
         <h1>쌍궤도</h1>
         <div>✦ &nbsp; T W I N &nbsp; O R B I T &nbsp; ✦</div>
       </div>
-      <div class="panel setup">
-        <div class="seg" id="pieceSet" role="group" aria-label="조각 규칙"></div>
-        <div class="options">
-          <section>
-            <label>대전 상대</label>
-            <div class="seg" id="opponent">
-              <button class="on">컴퓨터</button><button>한 기기</button><button id="online">온라인</button>
-            </div>
-            <label>난이도 <small id="difficulty">보통</small></label>
-            <div class="seg" id="levels">
-              <button>1</button><button>2</button><button class="on">3</button><button>4</button
-              ><button>5</button>
-            </div>
-          </section>
-          <section>
-            <label>경기 방식</label>
-            <div class="seg" id="mode"><button class="on">공방전</button><button>나란히</button><button id="burstMode" title="줄을 모아 직접 터뜨려 방어와 역공">모아치기</button></div>
-            <div class="pair">
-              <div>
-                <label for="tools">도구</label
-                ><button id="tools" role="switch" aria-checked="false"><i></i><b>꺼짐</b></button>
-              </div>
-              <div>
-                <label for="seed">시드</label>
-                <div class="seed">
-                  <input id="seed" type="text" inputmode="numeric" maxlength="10" placeholder="자동" /><button
-                    id="dice"
-                    aria-label="무작위 시드"
-                  >
-                    <svg viewBox="0 0 24 24">
-                      <rect x="3" y="3" rx="4" width="18" height="18" />
-                      <path d="M8 8h.1M8 16h.1M16 8h.1M16 16h.1M12 12h.1" stroke-width="3" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
+      <div class="panel launch">
+        <div class="playChoices">
+          <button id="start" disabled>
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path fill="#132347" d="M14 2h4v4h-1v3h8v3h3v4h3v8h-3v3h-3v2H7v-2H4v-3H1v-8h3v-4h3V9h8V6h-1z"/>
+              <path fill="#ecfbff" d="M8 12h16v2h1v10h-2v2H9v-2H7V14h1z"/>
+              <path fill="#264167" d="M8 15h16v7H8zM11 24h10v1H11z"/>
+              <path fill="#54fecd" d="M11 16h3v4h-3zM18 16h3v4h-3z"/>
+              <path fill="#ff6977" d="M14 1h4v4h-4z"/>
+            </svg>
+            <span><strong>컴퓨터 대전</strong><span id="cpuSummary">불러오는 중…</span></span>
+          </button>
+          <button id="online" disabled>
+            <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke-width="2">
+              <circle cx="16" cy="16" r="12" fill="#20386a" stroke="#f1f6ff"/>
+              <ellipse cx="16" cy="16" rx="6" ry="12" stroke="#76fcdf"/>
+              <path d="M4 16h24M7 9q9 4 18 0M7 23q9-4 18 0" stroke="#76fcdf"/>
+              <path d="M2 26L26 4" stroke="#f1f6ff"/>
+              <circle cx="25" cy="6" r="4" fill="#ffdb79" stroke="#20386a"/>
+            </svg>
+            <span><strong>온라인 대전</strong><span>방 만들기 · 참가</span></span>
+          </button>
         </div>
-        <div class="race-setup">
-          <span>승리 조건</span>
-          <div class="seg" id="goal" role="group" aria-label="승리 조건">
-            <button class="on" title="두 판 종료 후 합계 비교">최종 점수</button><button>줄 수 경쟁</button><button>점수 경쟁</button>
-          </div>
-          <span id="targetLabel" hidden>선착순</span>
-          <div class="seg" id="targets" role="group" aria-label="목표 선택" hidden>
-            <button></button><button></button><button></button>
-          </div>
-        </div>
-        <p id="burstTip" hidden>줄을 쌓아 직접 터뜨리세요. 방어 후 남은 줄로 역공합니다.</p>
-        <button class="primary" id="start" disabled>불러오는 중…</button>
-        <div class="under">
-          <button id="demo">▷ &nbsp;공격 시연</button
-          ><button id="volleyDemo">연쇄 · 역공 시연</button>
-          <button id="recent" disabled>↻ &nbsp;최근 리플레이</button>
+        <button id="openRules" aria-haspopup="dialog" disabled>
+          <span id="ruleSummary"></span><b>경기 설정 <span aria-hidden="true">›</span></b>
+        </button>
+        <div class="otherPlay">
+          <button id="local" disabled>한 기기 2인</button>
+          <button id="watch" aria-haspopup="dialog" disabled>시연 · 리플레이</button>
         </div>
       </div>
     </main>
+    <dialog id="ruleDialog" class="panel setup" aria-labelledby="ruleTitle">
+      <h2 id="ruleTitle">경기 설정</h2>
+      <label>컴퓨터 난이도 <small id="difficulty"></small></label>
+      <div class="seg" id="levels" role="group" aria-label="컴퓨터 난이도">
+        <button>1</button><button>2</button><button>3</button><button>4</button><button>5</button>
+      </div>
+      <label>조각</label>
+      <div class="seg" id="pieceSet" role="group" aria-label="조각 규칙"></div>
+      <label>경기 방식</label>
+      <div class="seg" id="mode" role="group" aria-label="경기 방식">
+        <button>공방전</button><button>나란히</button><button id="burstMode">모아치기</button>
+      </div>
+      <p id="burstTip" hidden>완성한 줄을 모아 직접 터뜨려 방어하거나 역공합니다.</p>
+      <div class="race-setup">
+        <span>승리 조건</span>
+        <div class="seg" id="goal" role="group" aria-label="승리 조건">
+          <button title="두 판 종료 후 합계 비교">최종 점수</button><button>줄 수 경쟁</button><button>점수 경쟁</button>
+        </div>
+        <span id="targetLabel" hidden>선착순</span>
+        <div class="seg" id="targets" role="group" aria-label="목표 선택" hidden>
+          <button></button><button></button><button></button>
+        </div>
+      </div>
+      <details id="advanced">
+        <summary>추가 설정 <span>도구 · 시드</span></summary>
+        <div class="pair">
+          <div><label for="tools">도구</label><button id="tools" role="switch" aria-checked="false"><i></i><b>꺼짐</b></button></div>
+          <div>
+            <label for="seed">시드</label>
+            <div class="seed">
+              <input id="seed" type="text" inputmode="numeric" maxlength="10" placeholder="매 경기 자동" />
+              <button id="dice" aria-label="무작위 시드">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h.1M8 16h.1M16 8h.1M16 16h.1M12 12h.1" stroke-width="3"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </details>
+      <button id="applyRules" class="primary">완료</button>
+    </dialog>
+    <dialog id="watchDialog" class="panel" aria-labelledby="watchTitle">
+      <h2 id="watchTitle">시연 · 리플레이</h2>
+      <button id="demo">공격 시연</button>
+      <button id="volleyDemo">연쇄 · 역공 시연</button>
+      <button id="recent" disabled>최근 리플레이</button>
+      <button id="closeWatch">닫기</button>
+    </dialog>
     <main id="game" hidden>
       <div id="networkStatus" role="status" aria-live="polite" hidden></div>
       <div id="matchbar"><b id="modeName"></b><span id="clock">00:00</span><span id="seedName"></span><button id="stageName" aria-label="다음 스테이지로 전환"></button></div>
@@ -135,7 +157,7 @@
         </div>
         <article id="p1"></article>
       </div>
-      <div id="hint"></div>
+      <div id="hint"><div id="matchNote" role="status"></div><div id="keyBar" aria-label="조작 키"></div></div>
       <div id="touch">
         <button data-key="1" aria-label="왼쪽">◀</button><button data-key="2" aria-label="오른쪽">▶</button
         ><button data-key="8" aria-label="빠른 낙하">▼</button
@@ -147,6 +169,6 @@
     </main>
     <dialog id="dialog" class="panel"><div id="content"></div></dialog>
     <script src="../shared/config.js"></script>
-    <script type="module" src="./app/game.js?shuffle=2"></script>
+    <script type="module" src="./app/game.js?launcher=1"></script>
   </body>
 </html>

@@ -25,10 +25,12 @@ for (const [four,burst] of [[false,false],[true,false],[true,true]]) test('onlin
       await session.send('Emulation.setFocusEmulationEnabled', { enabled: true });
     });
     await host.goto('/twin-orbit/');
+    await host.click('#openRules');
     await expect(host.locator('#tools')).toHaveAttribute('aria-checked', 'false');
     await expect(host.locator('#tools')).toHaveText('꺼짐');
     if (!four) await host.locator('[data-set="orbit-v4"]').click();
     if (four) {
+      await host.click('#advanced summary');
       await host.locator('#tools').click();
       await expect(host.locator('#tools')).toHaveText('켜짐');
     }
@@ -37,8 +39,8 @@ for (const [four,burst] of [[false,false],[true,false],[true,true]]) test('onlin
       await host.locator('#goal button').nth(1).click();
       await host.locator('#targets button').nth(1).click();
     }
+    await host.click('#applyRules');
     await host.locator('#online').click();
-    await host.locator('#start').click();
     await host.locator('#createRoom').click();
     const code = await host.locator('#roomCode').innerText();
     expect(code).toMatch(/^[A-F0-9]{6}$/);
@@ -61,7 +63,7 @@ for (const [four,burst] of [[false,false],[true,false],[true,true]]) test('onlin
     await guest.locator('#stageName').tap();
     await expect(guest.locator('#stageName')).not.toHaveText(opening);
     await expect(host.locator('#stageName')).toHaveText(opening);
-    await both(page => expect(page.locator('dialog')).toBeHidden());
+    await both(page => expect(page.locator('dialog[open]')).toHaveCount(0));
     if (burst) {
       await expect(guest.locator('#detonate')).toBeVisible();
       await expect(host.locator('#hint')).toContainText('F 터뜨리기');
@@ -73,14 +75,14 @@ for (const [four,burst] of [[false,false],[true,false],[true,true]]) test('onlin
     await host.keyboard.press('Escape');
     await both(page => expect(page.locator('#resume')).toBeVisible());
     await both(page => page.locator('#resume').click());
-    await both(page => expect(page.locator('dialog')).toBeHidden());
+    await both(page => expect(page.locator('dialog[open]')).toHaveCount(0));
     for (const page of [guest, host]) {
       await expect.poll(async () => {
         if (await page.locator('#p0.out').count()) return true;
         await page.keyboard.press('Space');
         return false;
       }, { intervals: [100], timeout: 9000 }).toBe(true);
-      if (page === guest) await expect(host.locator('dialog')).toBeHidden();
+      if (page === guest) await expect(host.locator('dialog[open]')).toHaveCount(0);
     }
     await both(page => expect(page.locator('#rematch')).toBeVisible());
     const [a, b] = await both(page => page.evaluate(() => JSON.parse(localStorage.getItem('orbit.tape'))));
@@ -98,7 +100,7 @@ for (const [four,burst] of [[false,false],[true,false],[true,true]]) test('onlin
     }
     expect(a).not.toHaveProperty('theme');
     await both(page => page.locator('#rematch').click());
-    await both(page => expect(page.locator('dialog')).toBeHidden());
+    await both(page => expect(page.locator('dialog[open]')).toHaveCount(0));
     if (burst) {
       await both(page => expect(page.locator('#modeName')).toContainText('모아치기'));
       await both(page => expect(page.locator('#p0 .distance')).toContainText('40줄'));
@@ -261,7 +263,10 @@ test('live stage changes switch three independent channels, preserve preferences
     };
   });
   await page.goto('/twin-orbit/');
+  await page.click('#openRules');
+  await page.click('#advanced summary');
   await page.locator('#seed').fill('0');
+  await page.click('#applyRules');
   await page.locator('#start').click();
   await expect(page.locator('#seedName')).toHaveText('시드 0');
   const snapshot = () => page.evaluate(() => ['#space', '#p0 .info canvas'].map(
@@ -345,6 +350,7 @@ test('tetromino bag, four orientations, replay and switching piece sets on a fix
   const first = page.locator('#pieceSet button').first();
   await expect(first).toHaveAttribute('data-set', 'tetromino-v1');
   await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await page.click('#openRules');
   await page.locator('[data-set="orbit-v4"]').click();
   await expect(first).toHaveAttribute('aria-pressed', 'false');
   expect(await page.evaluate(() => localStorage.getItem('orbit.pieceSet'))).toBeNull();
@@ -371,8 +377,7 @@ test('tetromino bag, four orientations, replay and switching piece sets on a fix
   expect(data.ids).toEqual([6,7,8,9,10,11,12]);
   expect(data.mask.every(m=>m.toString(2).split('1').length===5)).toBe(true);
   expect(data.mask.slice(0,2)).toEqual([15,4369]);
-  await page.locator('#opponent button').nth(1).click();
-  await page.locator('#start').click();
+  await page.click('#local');
   const canvas = page.locator('#p0 .board canvas');
   await expect(canvas).toHaveAttribute('height','640');
   await expect(page.locator('#p0 .incoming canvas')).toHaveAttribute('width','200');
@@ -384,7 +389,10 @@ test('tetromino bag, four orientations, replay and switching piece sets on a fix
   await expect(page.locator('#rematch')).toBeVisible();
   const result = await page.locator('#content table').textContent();
   await page.locator('#back').click();
+  await page.click('#openRules');
   await page.locator('[data-set="orbit-v4"]').click();
+  await page.click('#applyRules');
+  await page.click('#watch');
   await page.locator('#recent').click();
   await expect(canvas).toHaveAttribute('height','640');
   await expect(page.locator('#content table')).toHaveText(result);
@@ -399,6 +407,7 @@ test('an old six-piece replay keeps its geometry only until restart', async ({pa
     version:3, ruleset:'orbit-v3', flags:27, seed:6, demo:true, inputs:Array(600).fill(0)
   })));
   await page.reload();
+  await page.click('#watch');
   await page.locator('#recent').click();
   const canvas = page.locator('#p0 .board canvas');
   await expect(canvas).toHaveAttribute('width','288');
@@ -419,7 +428,6 @@ test('room creation explains a server version mismatch and can retry', async ({ 
   });
   const create = async () => {
     await page.locator('#online').click();
-    await page.locator('#start').click();
     await page.locator('#createRoom').click();
   };
   await page.goto('/twin-orbit/');
@@ -433,9 +441,10 @@ test('room creation explains a server version mismatch and can retry', async ({ 
 
 test('burst pressure drops from danger to warning to clear, with independent local keys', async ({page}) => {
   await page.goto('/twin-orbit/');
-  await page.locator('#opponent button:nth-child(2)').click();
+  await page.click('#openRules');
   await page.locator('#burstMode').click();
-  await page.locator('#start').click();
+  await page.click('#applyRules');
+  await page.click('#local');
   await expect(page.locator('#hint')).toContainText('우 Shift 터뜨리기');
   const levels = await page.evaluate(async () => {
     const { pressure } = await import('/twin-orbit/view/view-model.js?burst=1');
@@ -489,8 +498,7 @@ test('match book keeps CPU totals only and separates local duels from playbacks'
   await expect(page.locator('#matches tr').nth(1).locator('td')).toHaveText(['6종 · 공방전 · 3단계','2','1']);
   await expect(page.locator('#matches tr').nth(2).locator('td')).toHaveText(['7종 · 모아치기 · 5단계','1','0']);
   await page.click('#bookClose');
-  await page.locator('#opponent button').nth(1).click();
-  await page.click('#start');
+  await page.click('#local');
   await expect(page.locator('#p0 .stat span')).toHaveText('은하');
   for(let i=0;i<25 && !(await page.locator('#rematch').count());i++) {
     await page.keyboard.press('Space');
@@ -501,7 +509,7 @@ test('match book keeps CPU totals only and separates local duels from playbacks'
   await page.click('#bookOpen');
   await page.click('[data-book=local]');
   await expect(page.locator('.duelRow')).toContainText('은하 vs 유성');
-  expect(await page.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  expect(await page.locator('#dialog').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   await page.click('.duelRow button');
   await expect(page.locator('#rematch')).toBeVisible();
   expect(await page.evaluate(()=>JSON.parse(localStorage['orbit.duels']).length)).toBe(1);
@@ -581,7 +589,7 @@ test('a missing input stream shows peer wait and recovers without a new ready ha
     });
     await both(p => p.waitForFunction(tick => window.confirmed > tick + 4, before));
     await both(p => expect(p.locator('#networkStatus')).toBeHidden());
-    await both(p => expect(p.locator('dialog')).toBeHidden());
+    await both(p => expect(p.locator('dialog[open]')).toHaveCount(0));
     const times = await both(p => p.evaluate(() => window.rebases));
     expect(times[0].length).toBeGreaterThan(0);
     expect(times[0]).toEqual(times[1]);
