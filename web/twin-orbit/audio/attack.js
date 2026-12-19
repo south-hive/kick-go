@@ -3,7 +3,7 @@ import { getAudio } from './audio.js'
 let hiss
 // Only short, individual voices. Flight ticks drive the sequence so a pause
 // never schedules a future impact and an interception can stop the volley.
-export function attackSound(cue, count, index = 0) {
+export function attackSound(cue, count, { index = 0, duration = .1 } = {}) {
   const audio = getAudio()
   if (!audio || audio.state !== 'running') return
   const now = audio.currentTime
@@ -41,8 +41,8 @@ export function attackSound(cue, count, index = 0) {
     source.start(now, 0, duration)
   }
   if (cue === 'charge') {
-    sweep(125, count >= 10 ? 930 : 540, .23, .075, 'triangle')
-    whoosh(420, 2100, .2, .11)
+    sweep(125, count >= 10 ? 930 : 540, duration, .075, 'triangle')
+    whoosh(420, 2100, duration, .11)
   } else if (cue === 'shot') {
     sweep(560 + index * 112, 87, .135, .075, 'triangle')
     whoosh(3200, 360, .15, .13)

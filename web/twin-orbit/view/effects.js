@@ -46,7 +46,10 @@ export function attachEffects(on, { seat, rate, names, play, cue, showSurvivor, 
     const target = 1 - event.player
     if (!event.delay) return arrive(target, event)
     flights[target].push({ ...event, played: -1 })
-    if (!event.counter) cue('charge', event.count)
+    if (!event.counter) {
+      const { charge } = pattern(event.count, event.delay)
+      cue('charge', event.count, { duration: charge / rate })
+    }
   })
   return (time, state) => {
     const visible = flights.map((queue, i) => {
@@ -62,13 +65,13 @@ export function attachEffects(on, { seat, rate, names, play, cue, showSurvivor, 
       reconcile(queue, confirmed, board[119])
       const live = queue.filter(f => f.due > time)
       for (const f of live) {
-        const { shots, charge, spacing } = pattern(f.count)
-        const progress = 1 - (f.due - time) / f.delay
+        const { shots, charge, spacing } = pattern(f.count, f.delay)
+        const elapsed = time - f.tick
         const voices = Math.min(6, shots)
-        const index = Math.floor(Math.min(1, (progress - charge) / spacing) * (voices - 1))
-        if (progress >= charge && index > f.played) {
+        const index = Math.floor(Math.min(1, (elapsed - charge) / spacing) * (voices - 1))
+        if (elapsed >= charge && index > f.played) {
           f.played = index
-          cue('shot', f.count, index)
+          cue('shot', f.count, { index })
         }
       }
       return live

@@ -6,14 +6,33 @@ const hue = f => f.counter ? mint : f.count >= 10 ? '#ff61cb'
   : f.count >= 6 ? '#ff555d' : f.count >= 3 ? '#ffae3d' : '#62dcff'
 
 // C fans out into individual shots. Large volleys also get B's central lance.
-export function pattern(count) {
+export function pattern(count, delay = 60) {
   const fan = count >= 3
   const heavy = count >= 10
   const shots = fan ? count : 1
-  // Cap sound density independently of projectile count.
-  const charge = heavy ? .4 : fan ? .24 : .38
-  const spacing = heavy ? .28 : .34
+  // Use ticks so a high RTT never stretches the pull-in or the volley.
+  const charge = Math.min(heavy ? 9 : fan ? 7 : 6, delay * .22)
+  const spacing = Math.min(18, delay * .30)
   return { fan, heavy, shots, charge, spacing }
+}
+
+// Parameterise the parabola by distance. Advancing its horizontal parameter
+// directly slows the projectile at the apex, especially on steep arcs.
+const segments = 32
+const distances = new Float64Array(segments + 1)
+export function flightPosition(u, dx, dy, bend) {
+  let length = 0
+  for (let i = 1; i <= segments; i++) {
+    const slope = dy - 4 * bend * (1 - (2*i - 1) / segments)
+    length += Math.sqrt(dx*dx + slope*slope)
+    distances[i] = length
+  }
+  // ~18% of the distance at halfway, ~57% in the last quarter.
+  const target = length * (.18*u + .30*u*u + .52*u**5)
+  let i = 1
+  while (i < segments && distances[i] < target) i++
+  const step = distances[i] - distances[i-1]
+  return step ? (i - 1 + (target - distances[i-1]) / step) / segments : u
 }
 
 function line(c, x, y, x1, y1, color, width) {
@@ -58,7 +77,7 @@ function bolt(c, x, y, angle, size, color, speed) {
   c.save()
   c.translate(x, y)
   c.rotate(angle)
-  const tail = size * (5 + 7 * speed)
+  const tail = size * (2.5 + 13 * speed)
   const light = c.createLinearGradient(-tail, 0, size, 0)
   light.addColorStop(0, color + '00')
   light.addColorStop(.65, color)
@@ -90,41 +109,40 @@ function anchors(from, to, direction, counter) {
 }
 
 export function volley(c, from, to, direction, f, time) {
-  const { fan, heavy, shots, charge, spacing } = pattern(f.count)
+  const { fan, heavy, shots, charge, spacing } = pattern(f.count, f.delay)
   const { x, y, endX, endY, size } = anchors(from, to, direction, f.counter)
-  const p = clamp(1 - (f.due - time) / f.delay)
+  const elapsed = Math.max(0, time - f.tick)
   const color = hue(f)
   const power = heavy ? 1.85 : f.count >= 6 ? 1.5 : 1
   const span = Math.min(to.height * .36, shots * 29 * size)
-  if (p < charge) {
-    const q = p / charge
+  if (elapsed < charge) {
+    const q = 1 - (1 - elapsed / charge) ** 2
     for (let j = 0; j < 10 + shots; j++) {
       const a = j * 2.4 + q * 2, dx = Math.cos(a), dy = Math.sin(a)
       const r = size * (1 - q) * (26 + (j * 41 % 75))
       line(c, x + r*dx, y + r*dy, x + (r+12)*dx, y + (r+12)*dy, j % 3 ? color : white, 2)
     }
-    flash(c, x, y, (14 + 34 * q) * power * size, color)
+    flash(c, x, y, (37 - 20 * q) * power * size, color)
     ring(c, x, y, (9 + 44 * (1-q)) * size, color, 2)
   }
-  burst(c, x, y, (p - charge) / .26, color, 53 * power * size, 13)
+  burst(c, x, y, (elapsed - charge) / 8, color, 53 * power * size, 13)
   for (let i = 0; i < shots + Number(heavy); i++) {
     const core = !fan || i === shots
     const fraction = core ? .5 : i / (shots - 1)
     const launch = charge + (core ? 0 : fraction * spacing)
-    if (p < launch) continue
-    // Early streaks gather just outside the field. Only the actual arrival
-    // event can trigger the contact effect.
-    const arrival = core ? 1 : .84 + .16 * fraction
-    const u = clamp((p - launch) / (arrival - launch))
-    const s = .24 * u + .76 * u ** 2.8
+    if (elapsed < launch) continue
+    // Stagger the launches, then accelerate every shot right up to the
+    // shared arrival tick. No projectile waits at the defending edge.
+    const u = clamp((elapsed - launch) / (f.delay - launch))
     const offset = core ? 0 : (fraction - .5) * span
-    const sy = y + offset * .28
-    const dx = endX - x - direction * (core ? 0 : size * 12), dy = endY + offset - sy
+    const dx = endX - x, dy = endY + offset - y
     const bend = Math.min(from.height * .26, Math.abs(dx) * .34) * (direction > 0 ? 1 : -.4) - offset * .5
-    const ax = x + dx * s, ay = sy + dy * s - 4 * bend * s * (1 - s)
-    if (u === 1) flash(c, ax, ay, 12 * size, color)
-    else bolt(c, ax, ay, Math.atan2(dy - 4 * bend * (1 - 2*s), dx),
-      size * (core ? (heavy ? 18 : 9 + f.count) : 6) * (1 + .24*u), color, u)
+    const s = flightPosition(u, dx, dy, bend)
+    const ax = x + dx * s, ay = y + dy * s - 4 * bend * s * (1 - s)
+    // Match the trail to the derivative of the distance curve.
+    const speed = (.18 + .6*u + 2.6*u**4) / 3.38
+    bolt(c, ax, ay, Math.atan2(dy - 4 * bend * (1 - 2*s), dx),
+      size * (core ? (heavy ? 18 : 9 + f.count) : 6) * (1 + .24*u), color, speed)
   }
 }
 
