@@ -25,7 +25,13 @@ for (const four of [false, true]) test('online invite, shared pause and matching
       await session.send('Emulation.setFocusEmulationEnabled', { enabled: true });
     });
     await host.goto('/twin-orbit/');
-    if (four) await host.locator('[data-set="tetromino-v1"]').click();
+    await expect(host.locator('#tools')).toHaveAttribute('aria-checked', 'false');
+    await expect(host.locator('#tools')).toHaveText('꺼짐');
+    if (four) {
+      await host.locator('[data-set="tetromino-v1"]').click();
+      await host.locator('#tools').click();
+      await expect(host.locator('#tools')).toHaveText('켜짐');
+    }
     await host.locator('#online').click();
     await host.locator('#start').click();
     await host.locator('#createRoom').click();
@@ -37,6 +43,7 @@ for (const four of [false, true]) test('online invite, shared pause and matching
     await guest.goto(url);
     await expect(guest.locator('#joinCode')).toHaveValue(code);
     await guest.locator('#joinRoom').click();
+    await both(page => expect(page.locator('#content')).toContainText(four ? '도구 켜짐' : '도구 꺼짐'));
     if (four) await both(page => expect(page.locator('#content')).toContainText('테트로미노 10×20'));
     await both(page => page.locator('#ready').click());
     await both(page => expect(page.locator('#game')).toBeVisible());
@@ -65,6 +72,7 @@ for (const four of [false, true]) test('online invite, shared pause and matching
     expect(a).toEqual(b);
     expect(a.ruleset).toBe(four ? 'tetromino-v1' : 'orbit-v4');
     expect(a.flags & 64).toBe(four ? 64 : 0);
+    expect(a.flags & 2).toBe(four ? 2 : 0);
     expect(a).not.toHaveProperty('theme');
     await both(page => page.locator('#rematch').click());
     await both(page => expect(page.locator('dialog')).toBeHidden());
