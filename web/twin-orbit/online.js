@@ -1,4 +1,4 @@
-import { Clock, Timeline } from './timeline.js'
+import { Clock, Timeline } from './timeline.js?stages=1'
 const $ = (id) => document.getElementById(id)
 const valid = /^[0-9A-F]{6}$/
 export function invitation() {
@@ -6,12 +6,29 @@ export function invitation() {
   return valid.test(code) ? code : ''
 }
 
-export function rooms({ modal, menu, unlock, begin, version, timelineVersion, onTick, onPause, onResume, onExit, onWait }) {
+export function rooms({
+  modal,
+  menu,
+  unlock,
+  begin,
+  getRules,
+  timelineVersion,
+  onTick,
+  onPause,
+  onResume,
+  onExit,
+  onWait,
+}) {
   let socket,
     room,
     previous = 0,
     timeout
-  let clock, timeline, launch, probes, remaining = 0, deferredReady = false
+  let clock,
+    timeline,
+    launch,
+    probes,
+    remaining = 0,
+    deferredReady = false
   function stopClock() {
     clearTimeout(launch)
     clearInterval(probes)
@@ -52,10 +69,20 @@ export function rooms({ modal, menu, unlock, begin, version, timelineVersion, on
     const start = () => {
       if (m.type === 'resume') return onResume()
       $('dialog').close()
-      begin({ version, seed: room.seed, flags: m.flags ?? room.flags, demo: false, inputs: [], online: true }, false)
+      begin(
+        {
+          version: getRules().version,
+          seed: m.seed ?? room.seed,
+          flags: m.flags ?? room.flags,
+          demo: false,
+          inputs: [],
+          online: true,
+        },
+        false,
+      )
     }
     if (!m.flight) return start()
-    timeline = new Timeline(m, clock, send)
+    timeline = new Timeline(m, clock, send, getRules())
     probes = setInterval(probe, 4000)
     // Both clients use the same server epoch, not arrival time.
     launch = setTimeout(start, Math.max(0, m.startAt - clock.best.offset - performance.now()))
@@ -121,7 +148,9 @@ export function rooms({ modal, menu, unlock, begin, version, timelineVersion, on
   function connect(request) {
     close()
     unlock()
-    modal('<h2>서버 연결 중…</h2><p>서버가 쉬고 있으면 첫 연결에 1분 정도 걸릴 수 있습니다.</p>', [['취소', menu, 'leave']])
+    modal('<h2>서버 연결 중…</h2><p>서버가 쉬고 있으면 첫 연결에 1분 정도 걸릴 수 있습니다.</p>', [
+      ['취소', menu, 'leave'],
+    ])
     const url = new URL('/ws/twin-orbit', window.KICK_GO_SERVER || location.origin)
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
     const unavailable = '대전 서버에 연결할 수 없습니다. 온라인 대전은 쌍궤도 서버에서 열어 주세요.'
@@ -133,7 +162,8 @@ export function rooms({ modal, menu, unlock, begin, version, timelineVersion, on
     }
     timeout = setTimeout(() => fail(unavailable), 90000)
     ws.onopen = () => {
-      if (socket === ws) send({ ...request, version, timeline: timelineVersion })
+      if (socket === ws)
+        send({ ...request, version: getRules().version, ruleset: getRules().id, timeline: timelineVersion })
     }
     ws.onclose = () => {
       if (socket === ws) fail(room ? '서버 연결이 끊어졌습니다.' : unavailable)
@@ -155,6 +185,8 @@ export function rooms({ modal, menu, unlock, begin, version, timelineVersion, on
         case 'left':
           return fail('상대가 방을 나갔습니다.')
         case 'room':
+          if (m.ruleset && m.ruleset !== getRules().id)
+            return fail('경기 규칙이 다릅니다. 새로고침해 주세요.')
           if (!valid.test(m.code) || !Number.isInteger(m.seed)) return fail(unavailable)
           room = m
           lobby()

@@ -13,7 +13,7 @@ export class Clock {
 }
 
 export class Timeline {
-  constructor({ run, startAt, base, flight }, clock, send) {
+  constructor({ run, startAt, base, flight }, clock, send, rules) {
     this.run = run
     this.startAt = startAt
     this.clock = clock
@@ -24,7 +24,8 @@ export class Timeline {
     this.held = this.hit = 0
     // If C is confirmed, the earliest unknown attack can arrive on
     // C + 1 + flight. Never simulate up to that point, even during a stall.
-    this.limit = flight - 12
+    this.limit = flight - (rules?.network.guardTicks ?? 12)
+    this.rate = rules?.tickRate ?? 60
     this.waiting = this.frozen = false
     this.last = 0
   }
@@ -41,7 +42,7 @@ export class Timeline {
     const elapsed = Math.max(0, now + this.offset - this.startAt)
     // Seal a final press when pausing between two tick boundaries.
     const due = Math.max(this.local + (flush && this.hit ? 1 : 0),
-      this.base + Math.floor(elapsed * 60 / 1000))
+      this.base + Math.floor(elapsed * this.rate / 1000))
     const end = Math.min(due, this.confirmed + this.limit)
     this.waiting = end < due
     while (this.local < end) {

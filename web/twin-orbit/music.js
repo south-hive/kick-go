@@ -1,13 +1,13 @@
-// One shared render. A late response must not restart a paused game.
-let loading,
-  source,
-  origin,
+// Render each score off the game thread once. A stale load cannot restart a paused game.
+const cache = new Map()
+const fading = new Set()
+let playingSource,
   offset = 0,
-  request = 0
-
-function renderInWorker() {
+  request = 0,
+  currentTrack = 'happy'
+function renderInWorker(track) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./piano-worker.js', import.meta.url), { type: 'module' })
+    const worker = new Worker(new URL('./piano-worker.js?stages=1', import.meta.url), { type: 'module' })
     const timer = setTimeout(() => finish(reject, Error('Piano render timeout')), 12000)
     function finish(callback, value) {
       clearTimeout(timer)
@@ -19,49 +19,78 @@ function renderInWorker() {
       event.preventDefault()
       finish(reject, Error(event.message))
     }
+    worker.postMessage(track)
   })
 }
 
-export async function playScore() {
+export async function playScore(track = 'happy') {
   try {
-    return await renderInWorker()
+    return await renderInWorker(track)
   } catch {
-    // Older browsers may support Web Audio but not module workers.
-    const { perform, rate } = await import('./piano.js')
-    return { channels: perform(), rate }
+    const { perform, rate } = await import('./piano.js?stages=1')
+    return { channels: perform(track), rate }
   }
 }
 
-async function loadPiano(audio) {
-  const { channels, rate } = await playScore()
-  const track = audio.createBuffer(channels.length, channels[0].length, rate)
-  channels.forEach((pcm, i) => track.copyToChannel(pcm, i))
-  return track
+async function load(audio, track) {
+  const { channels, rate } = await playScore(track)
+  const buffer = audio.createBuffer(channels.length, channels[0].length, rate)
+  channels.forEach((pcm, i) => buffer.copyToChannel(pcm, i))
+  return buffer
 }
 
-export async function soundtrack(audio, playing, reset = false) {
-  const current = ++request
-  if (source && (!playing || reset)) {
-    offset = (audio.currentTime - origin) % source.buffer.duration
-    source.stop()
-    source.disconnect()
-    source = null
+function stop(audio, fade = 0) {
+  if (!playingSource) return
+  const { source, gain } = playingSource
+  const now = audio.currentTime
+  if (fade) {
+    fading.add(source)
+    gain.gain.cancelScheduledValues(now)
+    gain.gain.setValueAtTime(gain.gain.value, now)
+    gain.gain.linearRampToValueAtTime(0, now + fade)
   }
-  if (reset) offset = 0
-  if (!audio || !playing || source) return
-  loading ??= loadPiano(audio).catch((error) => {
-    loading = null
-    console.warn('피아노 음악을 불러오지 못했습니다.', error)
-    return null
-  })
-  const buffer = await loading
-  if (current !== request || !buffer) return
-  source = audio.createBufferSource()
+  source.stop(now + fade)
+  playingSource = null
+}
+
+export async function soundtrack(audio, playing, reset = false, track = 'happy') {
+  const job = ++request
+  const changed = track !== currentTrack
+  currentTrack = track
+  if (changed || reset) offset = 0
+  if (!playing || reset) {
+    for (const old of fading) old.stop()
+    fading.clear()
+    if (playingSource && !reset && playingSource.track === track)
+      offset = (audio.currentTime - playingSource.origin) % playingSource.source.buffer.duration
+    stop(audio)
+  }
+  if (!audio || !playing || playingSource?.track === track) return
+  if (!cache.has(track))
+    cache.set(
+      track,
+      load(audio, track).catch((error) => {
+        cache.delete(track)
+        console.warn('피아노 음악을 불러오지 못했습니다.', error)
+        return null
+      }),
+    )
+  const buffer = await cache.get(track)
+  if (request !== job || !buffer) return
+  const fade = playingSource ? 0.75 : 0
+  stop(audio, fade)
+  const source = audio.createBufferSource()
   source.buffer = buffer
   source.loop = true
-  const volume = audio.createGain()
-  volume.gain.value = 0.58
-  source.connect(volume).connect(audio.destination)
-  origin = audio.currentTime - offset
+  const gain = audio.createGain()
+  gain.gain.setValueAtTime(fade ? 0 : 0.58, audio.currentTime)
+  if (fade) gain.gain.linearRampToValueAtTime(0.58, audio.currentTime + fade)
+  source.connect(gain).connect(audio.destination)
+  source.onended = () => {
+    fading.delete(source)
+    source.disconnect()
+    gain.disconnect()
+  }
+  playingSource = { source, gain, track, origin: audio.currentTime - offset }
   source.start(0, offset)
 }

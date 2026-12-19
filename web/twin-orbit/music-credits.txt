@@ -3,3 +3,5 @@ Three-voice MML. The game synthesizes notes at 75 BPM
 using an additive piano model. No audio samples from the reference video
 or the original performance are included. Public use rights for the underlying
 composition and arrangement have not been verified.
+
+별빛 왈츠 and 유성 열차 are original piano pieces for Twin Orbit.

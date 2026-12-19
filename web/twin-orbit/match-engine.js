@@ -1,0 +1,62 @@
+// The only owner of the live WASM instance. A presentation subscriber receives
+// immutable values, never the engine, the input log, or a writable board.
+export function createMatch(Orbit, tape, playback, onError = console.error) {
+  const engine = new Orbit(tape.seed, tape.flags, tape.demo)
+  const listeners = new Map()
+  let state = engine.state()
+  const delay = tape.flags >>> 16
+
+  function emit(type, detail) {
+    const event = Object.freeze({ type, tick: state[3], ...detail })
+    for (const handler of listeners.get(type) ?? []) {
+      try {
+        handler(event)
+      } catch (error) {
+        onError(error)
+      }
+    }
+  }
+  return {
+    on(type, handler) {
+      if (!listeners.has(type)) listeners.set(type, new Set())
+      const handlers = listeners.get(type)
+      handlers.add(handler)
+      return () => handlers.delete(handler)
+    },
+    get snapshot() {
+      return state.slice()
+    },
+    preview(seat, inputs) {
+      return engine.preview?.(seat, inputs)
+    },
+    step(pair, readLocal) {
+      const t = state[3]
+      let keys
+      if (pair) keys = pair
+      else if (playback) {
+        const saved = tape.inputs[t]
+        keys = [saved & 255, saved >>> 8]
+      } else if (tape.demo) {
+        if (t === 96 && tape.defend === undefined) return null
+        keys = [t === 50 ? 16 : 0, t === 120 ? 16 : t === 97 && !tape.defend ? 1 : 0]
+      } else keys = readLocal()
+      const saved = engine.step(keys[0], keys[1], !playback && !pair)
+      if (!playback) tape.inputs.push(saved)
+      state = engine.state()
+      for (let player = 0; player < 2; player++) {
+        const base = 6 + player * 72
+        const flags = state[base + 66]
+        if (!flags) continue
+        emit('board', { player, flags })
+        if (flags & 1) emit('attack', { player, holes: state[base + 67], delay, due: state[3] + delay })
+        if (flags & 64 && !state[4])
+          emit('survivor', { player: 1 - player, bonus: state[6 + (1 - player) * 72 + 63] })
+      }
+      return state.slice()
+    },
+    free() {
+      listeners.clear()
+      engine.free()
+    },
+  }
+}

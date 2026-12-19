@@ -1,4 +1,5 @@
-import score from './happy-score.js'
+import happy from './happy-score.js'
+import { composition } from './stage-scores.js'
 
 // A bank of resonant partials fitted to five registers of the supplied performance.
 // Rows hold frequency in Hz, relative level, decay rate and attack time in ms.
@@ -133,7 +134,8 @@ function pianoKey(note) {
   return wave
 }
 
-export function perform() {
+export function perform(track = 'happy') {
+  const score = track === 'happy' ? happy : composition(track)
   const frames = Math.round(score.step * score.length * rate)
   const left = new Float32Array(frames),
     right = new Float32Array(frames)

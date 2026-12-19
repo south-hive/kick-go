@@ -1,11 +1,13 @@
 // Original low-resolution orbital panorama. Draw once per viewport.
-export function sky() {
+export function sky(theme = 'sunset') {
+  const aurora = theme === 'aurora',
+    ember = theme === 'ember'
   const canvas = document.querySelector('#space'),
     c = canvas.getContext('2d')
   const s = Math.max(1.5, Math.min(3, innerWidth / 550)),
     w = (canvas.width = Math.ceil(innerWidth / s)),
     h = (canvas.height = Math.ceil(innerHeight / s))
-  let seed = 503
+  let seed = aurora ? 811 : ember ? 147 : 503
   const rng = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   function rect(x, y, a, b, color) {
     c.fillStyle = color
@@ -18,12 +20,25 @@ export function sky() {
     rect(x - r, y - r, r * 2, r * 2, g)
   }
   let g = c.createLinearGradient(0, 0, 0, h)
-  ;['#080c22', '#13143b', '#31215d', '#824676', '#f29583'].forEach((color, i) =>
-    g.addColorStop([0, 0.27, 0.56, 0.81, 1][i], color),
-  )
+  const bands = aurora
+    ? ['#031631', '#063349', '#096768', '#35b78e', '#c9f8e0']
+    : ember
+      ? ['#210e28', '#4d1934', '#a33247', '#f26d45', '#ffce87']
+      : ['#080c22', '#13143b', '#31215d', '#824676', '#f29583']
+  bands.forEach((color, i) => g.addColorStop([0, 0.27, 0.56, 0.81, 1][i], color))
   rect(0, 0, w, h, g)
   glow(0, h * 0.62, w * 0.48, '#3047a6')
-  glow(w, h * 0.6, w * 0.5, '#702a81')
+  glow(w, h * 0.6, w * 0.5, aurora ? '#1b7977' : ember ? '#b03328' : '#702a81')
+  if (aurora) {
+    for (let x = 0; x < w; x += 2) {
+      const y = h * (0.3 + 0.105 * Math.sin((9 * x) / w) + 0.023 * Math.sin(x / 12))
+      const curtain = c.createLinearGradient(0, 0, 0, y)
+      curtain.addColorStop(0, 'transparent')
+      curtain.addColorStop(0.9, x < w / 2 ? '#52ffbd66' : '#9f7dfa88')
+      curtain.addColorStop(1, '#cbfff0a0')
+      rect(x, 0, 2, y, curtain)
+    }
+  }
   for (let i = 0; i < Math.floor((w * h) / 250); i++) {
     let x = rng() * w,
       y = rng() * h,
@@ -80,14 +95,18 @@ export function sky() {
     if (ring) rings(true)
   }
   planet(
-    0.825 * w,
+    (aurora ? 0.16 : 0.825) * w,
     0.255 * h,
-    Math.round(Math.min(w * 0.076, h * 0.125)),
-    ['#ffe3ad', '#ffa09a', '#e374a2', '#bc5eac', '#764398', '#432e7e', '#292156'],
-    true,
+    Math.round(Math.min(w * 0.076, h * 0.125) * (ember ? 1.4 : 1)),
+    aurora
+      ? ['#f0fff9', '#a5f8fa', '#64dbdc', '#4a96c9', '#395a87', '#25446a', '#1e3049']
+      : ember
+        ? ['#fff8d5', '#ffdd93', '#ffb662', '#fc8246', '#c05040', '#892840', '#591a35']
+        : ['#ffe3ad', '#ffa09a', '#e374a2', '#bc5eac', '#764398', '#432e7e', '#292156'],
+    !ember,
   )
   planet(
-    0.135 * w,
+    (aurora ? 0.85 : 0.135) * w,
     0.315 * h,
     Math.round(Math.min(w * 0.039, h * 0.068)),
     ['#aefffa', '#6edff0', '#4a9cda', '#4667ba', '#354193', '#242960', '#1c1a4b'],
@@ -96,9 +115,10 @@ export function sky() {
   // Limb of the lower planet and the lit cloud decks.
   for (let x = 0; x < w; x++) {
     let y = h * 0.78 + h * 0.36 * ((x - w / 2) / w) ** 2
-    rect(x, y - 3, 1, 3, '#f8a7bd')
+    if (ember) y -= Math.abs(Math.sin(x * 0.035)) * h * 0.08
+    rect(x, y - 3, 1, 3, aurora ? '#a1fffb' : ember ? '#ffce88' : '#f8a7bd')
     rect(x, y - 1, 1, 1, '#fff9cf')
-    rect(x, y, 1, h - y, '#513b89')
+    rect(x, y, 1, h - y, aurora ? '#128281' : ember ? '#a73538' : '#513b89')
     for (let i = 0; i < 5; i++) rect(x, y + Math.floor(rng() * 15), Math.floor(rng() * 6) + 1, 1, '#be83c488')
   }
   for (let i = 0; i < 3; i++) {
@@ -106,7 +126,17 @@ export function sky() {
     for (let x = 0; x < w; x++) {
       n = n * 0.93 + rng() * 4 - 2
       let y = h * (0.845 + i * 0.045) + n + 4 * Math.sin(x * 0.11)
-      rect(x, y, 1, h - y, ['#443674', '#282656', '#101637'][i])
+      rect(
+        x,
+        y,
+        1,
+        h - y,
+        (aurora
+          ? ['#155267', '#113c51', '#0c283f']
+          : ember
+            ? ['#812742', '#451b36', '#270f27']
+            : ['#443674', '#282656', '#101637'])[i],
+      )
     }
   }
   function station(x, y, flip, light, dark, bright) {

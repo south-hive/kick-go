@@ -1,5 +1,5 @@
 import score from './happy-score.js'
-import { playScore } from './music.js'
+import { playScore } from './music.js?stages=1'
 import { sky } from './space.js'
 
 sky()

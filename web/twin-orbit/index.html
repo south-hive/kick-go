@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#090d24" />
     <title>쌍궤도 · Twin Orbit</title>
     <link rel="stylesheet" href="./fonts/noto.css" />
-    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./style.css?stages=1" />
   </head>
   <body>
     <canvas id="space" aria-hidden="true"></canvas>
@@ -37,7 +37,7 @@
       </a>
       <nav>
         <button id="how">게임 방법</button
-        ><button id="settings" aria-label="조작 및 소리 설정">
+        ><button id="settings" aria-label="조작과 소리, 스테이지 설정">
           <svg viewBox="0 0 24 24">
             <path d="M3 7h18M3 17h18" />
             <circle cx="8" cy="7" r="3" />
@@ -88,7 +88,7 @@
               <div>
                 <label for="seed">시드</label>
                 <div class="seed">
-                  <input id="seed" type="text" inputmode="numeric" maxlength="10" value="2026" /><button
+                  <input id="seed" type="text" inputmode="numeric" maxlength="10" placeholder="자동" /><button
                     id="dice"
                     aria-label="무작위 시드"
                   >
@@ -110,7 +110,7 @@
       </div>
     </main>
     <main id="game" hidden>
-      <div id="matchbar"><b id="modeName"></b><span id="clock">00:00</span><span id="seedName"></span></div>
+      <div id="matchbar"><b id="modeName"></b><span id="clock">00:00</span><span id="seedName"></span><button id="stageName" aria-label="다음 스테이지로 전환"></button></div>
       <div class="arena">
         <article id="p0"></article>
         <div class="link">
@@ -131,6 +131,6 @@
     </main>
     <dialog id="dialog" class="panel"><div id="content"></div></dialog>
     <script src="../config.js"></script>
-    <script type="module" src="./game.js?sync=1"></script>
+    <script type="module" src="./game.js?stages=1"></script>
   </body>
 </html>

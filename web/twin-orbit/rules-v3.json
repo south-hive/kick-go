@@ -1,0 +1,24 @@
+{
+  "id": "orbit-v3",
+  "version": 3,
+  "modes": [
+    { "id": "battle", "label": "공방전", "attack": true },
+    { "id": "parallel", "label": "나란히", "attack": false }
+  ],
+  "tickRate": 60,
+  "levelLines": 24,
+  "initialFall": 38,
+  "levelStep": 3,
+  "minimumFall": 9,
+  "softDrop": 2,
+  "lockTicks": 18,
+  "repeatDelay": 10,
+  "repeatPeriod": 3,
+  "toolLines": 6,
+  "toolTicks": 90,
+  "scoreUnit": 100,
+  "survivalBonus": 300,
+  "attackLines": 2,
+  "aiIntervals": [18, 12, 8, 5, 3],
+  "network": { "minTravel": 42, "maxTravel": 96, "guardTicks": 12 }
+}

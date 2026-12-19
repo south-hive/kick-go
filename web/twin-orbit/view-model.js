@@ -1,0 +1,81 @@
+// Pure projections. No DOM, storage, timers or network access.
+export function side(s, i) {
+  return s.subarray(6 + i * 72, 78 + i * 72)
+}
+export function score(b) {
+  return BigInt(b[61]) + (BigInt(b[62]) << 32n)
+}
+
+export function resultView(state, names, tape) {
+  const a = side(state, 0),
+    b = side(state, 1)
+  const max = (1n << 64n) - 1n
+  const totals = [a, b].map((r) => {
+    const sum = score(r) + BigInt(r[63])
+    return sum > max ? max : sum
+  })
+  // Older local replays ended at the first elimination.
+  let v = state[4]
+  if (tape.version === 2 && !v) v = totals[0] === totals[1] ? 3 : totals[0] > totals[1] ? 1 : 2
+  let title = v === 3 ? '무승부' : names[v - 1] + ' 승리'
+  let reason =
+    (tape.flags & 1
+      ? !a[63] && !b[63]
+        ? '동시 탈락으로 보너스가 없습니다.'
+        : names[a[63] ? 0 : 1] + ' 생존 보너스 ' + (a[63] || b[63]) + '점.'
+      : '나란히 두 판 모두 종료. 생존 보너스가 없습니다.') +
+    (v === 3
+      ? ' 합계가 같습니다.'
+      : ' 최종 ' + (totals[v - 1] - totals[2 - v]).toLocaleString() + '점 차이입니다.')
+  if (tape.demo) {
+    title = '시연 완료'
+    reason = '꺾쇠가 만든 예고 행 505를 ' + (b[60] ? '한 줄로 막았습니다.' : '그대로 받았습니다.')
+  }
+  return {
+    title,
+    reason,
+    rows: [
+      ['기본 점수', score(a), score(b)],
+      ['생존 보너스', a[63], b[63]],
+      ['합계', ...totals],
+    ],
+  }
+}
+
+export function matchView({
+  state,
+  names,
+  seat,
+  preview,
+  synced,
+  clock = state[3],
+  waiting,
+  both,
+  deliveries,
+  rules,
+}) {
+  const view = seat == null && !preview ? state : state.slice()
+  if (seat === 1) {
+    side(view, 0).set(side(state, 1))
+    side(view, 1).set(side(state, 0))
+  }
+  const local = side(view, 0)
+  if (preview && !local[64]) {
+    const future = side(preview, seat)
+    // Only paint the local field, piece, next pieces and tool cursor.
+    // Scores, attacks, effects, elimination and tape always use confirmed ticks.
+    if (!future[64]) {
+      local.set(future.subarray(0, 38))
+      if (synced) local.set(future.subarray(45, 52), 45)
+      for (const j of [46, 47, 58, 71]) local[j] = future[j]
+    }
+  }
+  const arrivals = [0, 1].map((i) => {
+    const queue = deliveries[i ^ (seat ?? 0)]
+    const index = queue.findIndex((t) => t > clock)
+    if (index < 0) return ''
+    const seconds = ((queue[index] - clock) / rules.tickRate).toFixed(1)
+    return '접근 ' + (queue.length - index) + '줄 · ' + seconds + '초'
+  })
+  return { state: view, names: seat ? [names[1], names[0]] : names, both, clock, waiting, arrivals, rules }
+}

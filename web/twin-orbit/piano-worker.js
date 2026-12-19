@@ -1,7 +1,5 @@
-// Render once off the game thread so the first drop stays responsive.
-import { perform, rate } from './piano.js'
-const channels = perform()
-self.postMessage(
-  { channels, rate },
-  channels.map((pcm) => pcm.buffer),
-)
+import { perform, rate } from './piano.js?stages=1'
+self.onmessage = ({ data: track }) => {
+  const channels = perform(track)
+  self.postMessage({ channels, rate }, channels.map(pcm => pcm.buffer))
+}

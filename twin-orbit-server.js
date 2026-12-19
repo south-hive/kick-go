@@ -4,6 +4,7 @@ const { readFileSync } = require('node:fs')
 const path = require('node:path')
 const { WebSocketServer, WebSocket } = require('ws')
 
+const rules = require('./web/twin-orbit/rules-v3.json')
 const orbitPath = '/ws/twin-orbit'
 const engine = new WebAssembly.Module(readFileSync(path.join(__dirname, 'web/twin-orbit/engine_bg.wasm')))
 
@@ -60,6 +61,7 @@ function attachTwinOrbit(server) {
         seat,
         count: room.players.length,
         seed: room.seed,
+        ruleset: rules.id,
         flags: room.flags,
         timeline: room.players.every(x => x.timeline),
       }),
@@ -69,8 +71,10 @@ function attachTwinOrbit(server) {
     if (!m || typeof m !== 'object') return p.close(1008)
     const r = p.room
     if (!r) {
+      if (m.ruleset !== undefined && m.ruleset !== rules.id) return p.close(1008, 'ruleset')
+      p.roundSeed = m.ruleset === rules.id
       p.timeline = m.timeline === 1
-      if (m.version !== 3) return p.close(1008, 'version')
+      if (m.version !== rules.version) return p.close(1008, 'version')
       if (
         m.type === 'create' &&
         Number.isInteger(m.flags) &&
@@ -108,7 +112,7 @@ function attachTwinOrbit(server) {
         if (p.frozen || m.first !== p.through + 1 || !Array.isArray(m.keys) ||
             !m.keys.length || m.keys.length > 32 ||
             m.keys.some(k => !Number.isInteger(k) || k < 0 || k > 31) ||
-            p.through + m.keys.length > r.tick + r.flight - 12)
+            p.through + m.keys.length > r.tick + r.flight - rules.network.guardTicks)
           return p.close(1008, 'invalid timeline')
         p.frames.push(...m.keys)
         p.through += m.keys.length
@@ -143,9 +147,13 @@ function attachTwinOrbit(server) {
       const resume = r.phase === 'pause'
       const rtt = Math.max(...r.players.map(x => x.rtt))
       if (!resume) {
+        if (r.phase === 'done' && r.players.every(player => player.roundSeed)) {
+          const next = randomBytes(4).readUInt32LE()
+          r.seed = next === r.seed ? (next + 1) >>> 0 : next
+        }
         r.synced = r.players.every(x => x.timeline)
         // Freeze the travel time for the entire replay, including resumes.
-        r.flight = r.synced ? Math.min(96, Math.max(42, Math.ceil(rtt * 0.09) + 24)) : 0
+        r.flight = r.synced ? Math.min(rules.network.maxTravel, Math.max(rules.network.minTravel, Math.ceil(rtt * 0.09) + 24)) : 0
         r.flags = (r.flags & 255) | (r.flight << 16)
         r.game = new WebAssembly.Instance(engine).exports
         r.game.start(r.seed, r.flags, 0)
@@ -163,8 +171,8 @@ function attachTwinOrbit(server) {
         x.through = r.tick
         x.frozen = false
       }
-      r.next = r.startAt + 1000 / 60
-      broadcast(r, { type: resume ? 'resume' : 'start', flags: r.flags,
+      r.next = r.startAt + 1000 / rules.tickRate
+      broadcast(r, { type: resume ? 'resume' : 'start', seed: r.seed, flags: r.flags,
         run: r.run, base: r.base, startAt: r.startAt, flight: r.flight })
     }
   }
@@ -235,7 +243,7 @@ function attachTwinOrbit(server) {
         // The fifth u32 of the engine state is the match result.
         const result = new Uint32Array(r.game.memory.buffer, r.game.state(), 5)[4]
         broadcast(r, [++r.tick, a, b, result, r.players[0].seq, r.players[1].seq])
-        r.next = r.synced ? r.startAt + (r.tick - r.base + 1) * 1000 / 60 : r.next + 1000 / 60
+        r.next = r.synced ? r.startAt + (r.tick - r.base + 1) * 1000 / rules.tickRate : r.next + 1000 / rules.tickRate
         if (result) {
           r.phase = 'done'
           clear(r)

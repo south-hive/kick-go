@@ -18,13 +18,13 @@ for (const file of ['rules.js','aim-input.js','shot-engine.js','shot-effects.js'
 files['/twin-orbit/'] = 'twin-orbit/index.html';
 for (const dir of ['twin-orbit', 'twin-orbit/fonts', 'twin-orbit/fonts/files']) {
   for (const item of fs.readdirSync(path.join(__dirname, 'web', dir), { withFileTypes: true })) {
-    if (item.isFile() && /^[a-zA-Z0-9_-]+\.(html|js|css|woff2|svg|wasm|orb|txt)$/.test(item.name)) {
+    if (item.isFile() && /^[a-zA-Z0-9_-]+\.(html|js|css|woff2|svg|wasm|orb|txt|json)$/.test(item.name)) {
       files['/' + dir + '/' + item.name] = dir + '/' + item.name;
     }
   }
 }
 const binaryTypes = { '.wasm': 'application/wasm', '.orb': 'application/octet-stream', '.woff2': 'font/woff2', '.png': 'image/png' };
-const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
+const types = { '.json': 'application/json', '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
 
 function createGameServer({ automatic = true, firstPlayer } = {}) {
   const rooms = new Map();

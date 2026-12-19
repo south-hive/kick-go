@@ -1,4 +1,5 @@
-const colors = ['', '#66e4fa', '#fba664', '#ffe270', '#8c9bfa', '#ff81ae', '#50deb7', '#8c96ba']
+import { side, score } from './view-model.js'
+import { paintBlock, skins } from './blocks.js'
 const u = 32
 let shapes
 export function setupBoards(shape) {
@@ -15,64 +16,48 @@ export function setupBoards(shape) {
       '<div class="stat"><span></span><b></b></div><div class="board"><canvas width="288" height="512"></canvas></div><div class="info"><div>다음 조각<canvas width="180" height="76"></canvas></div><div class="incoming">예고<b>0</b><canvas width="180" height="76"></canvas></div><div class="readout">레벨<b></b></div><div class="readout">줄 수<b></b></div><div class="caption"></div></div>'
   }
 }
-function tile(c, x, y, n, k) {
-  c.fillStyle = colors[k]
-  c.fillRect(x + 1, y + 1, n - 2, n - 2)
-  c.fillStyle = '#ffffff7a'
-  c.fillRect(x + 2, y + 2, n - 4, n * 0.11)
-  c.fillRect(x + 2, y + 3, n * 0.08, n - 6)
-  c.fillStyle = '#07072860'
-  c.fillRect(x + 2, y + n - 5, n - 4, 4)
-  c.fillRect(x + n - 5, y + 3, 4, n - 8)
-  c.fillStyle = '#1115391c'
-  c.fillRect(x + n * 0.22, y + n * 0.22, n * 0.56, n * 0.56)
-}
-export function side(s, i) {
-  return s.subarray(6 + i * 72, 78 + i * 72)
-}
-export function score(b) {
-  return BigInt(b[61]) + (BigInt(b[62]) << 32n)
-}
 const texts = ['공격 발신', '방어 성공', '장애물 도착', '도구 사용', '', '줄 삭제', '탈락', '대기열 초과']
 const notices = [{}, {}]
 function set(el, v) {
   if (el.textContent !== String(v)) el.textContent = v
 }
 // Preserve transient events even when a board skips a paint.
-export function rememberNotice(i, b, tick) {
+export function rememberNotice(i, flags, tick) {
   const note = notices[i]
   if (note.tick > tick) note.until = 0
   note.tick = tick
-  if (b[66])
+  if (flags)
     for (let j of [6, 7, 1, 2, 0, 3, 5])
-      if (b[66] & (1 << j)) {
+      if (flags & (1 << j)) {
         note.msg = texts[j]
         note.until = tick + 65
         break
       }
 }
-export function draw(s, names, both = true, clock = s[3]) {
+export function draw({ state: s, names, both, clock, waiting, arrivals, rules }, blocks) {
+  const skin = skins[blocks] ?? skins.arcade
+  const tile = (c, x, y, n, k) => paintBlock(c, x, y, n, k, skin)
   for (let i = 0; i < 2; i++) {
     if (i === 1 && !both) continue
     const el = document.querySelector('#p' + i),
       b = side(s, i),
       [field, next, echo] = [...el.querySelectorAll('canvas')].map((x) => x.getContext('2d'))
-    rememberNotice(i, b, s[3])
+    rememberNotice(i, b[66], s[3])
     el.classList.toggle('out', !!b[64])
     set(el.querySelector('.stat span'), names[i])
     set(el.querySelector('.stat b'), score(b).toLocaleString())
     const [level, lines] = el.querySelectorAll('.readout b')
-    set(level, 1 + Math.floor(b[60] / 24))
+    set(level, 1 + Math.floor(b[60] / rules.levelLines))
     set(lines, b[60])
     const incoming = el.querySelector('.incoming')
     incoming.classList.toggle('active', !!b[45])
     set(incoming.querySelector('b'), b[45])
     const c = field
-    c.fillStyle = '#090f27'
+    c.fillStyle = skin.border
     c.fillRect(0, 0, 288, 512)
     for (let y = 0; y < 16; y++)
       for (let x = 0; x < 9; x++) {
-        c.fillStyle = '#121b37'
+        c.fillStyle = skin.grid
         c.fillRect(x * u + 1, y * u + 1, u - 2, u - 2)
         if (b[y] & (1 << x)) tile(c, x * u, y * u, u, (b[y + 16] >> (x * 3)) & 7 || 7)
       }
@@ -91,7 +76,7 @@ export function draw(s, names, both = true, clock = s[3]) {
       let g = y
       while (cells.every(([a, d]) => g + d + 1 < 16 && !(b[g + d + 1] & (1 << (x + a))))) g++
       for (const [a, d] of cells) {
-        c.strokeStyle = colors[b[32] + 1]
+        c.strokeStyle = skin.colors[b[32] + 1]
         c.globalAlpha = 0.55
         c.lineWidth = 2
         c.strokeRect((x + a) * u + 3, (g + d) * u + 3, u - 6, u - 6)
@@ -138,18 +123,24 @@ export function draw(s, names, both = true, clock = s[3]) {
       el.querySelector('.caption'),
       b[64]
         ? '탈락'
-        : b[58]
-          ? (b[47] ? '절삭 ' : '메움 ') + (b[58] / 60).toFixed(1) + '초' + (b[71] > 15 ? ' · 무효' : '')
-          : note.until > s[3]
-            ? note.msg
-            : b[63]
-              ? '생존 +300점'
-              : '',
+        : arrivals[i] ||
+            (b[58]
+              ? (b[47] ? '절삭 ' : '메움 ') +
+                (b[58] / rules.tickRate).toFixed(1) +
+                '초' +
+                (b[71] > 15 ? ' · 무효' : '')
+              : note.until > s[3]
+                ? note.msg
+                : b[63]
+                  ? '생존 +' + b[63] + '점'
+                  : ''),
     )
   }
-  const time = Math.floor(clock / 60)
+  const time = Math.floor(clock / rules.tickRate)
   set(
     document.querySelector('#clock'),
-    [Math.floor(time / 60), time % 60].map((v) => String(v).padStart(2, '0')).join(':'),
+    waiting
+      ? '동기화 중'
+      : [Math.floor(time / 60), time % 60].map((v) => String(v).padStart(2, '0')).join(':'),
   )
 }

@@ -38,6 +38,10 @@ test('online invite, shared pause and matching Twin Orbit replays', async ({ bro
     await guest.locator('#joinRoom').click();
     await both(page => page.locator('#ready').click());
     await both(page => expect(page.locator('#game')).toBeVisible());
+    await guest.locator('#stageName').tap();
+    await expect(guest.locator('#stageName')).toContainText('오로라');
+    await expect(host.locator('#stageName')).toContainText('노을');
+    await both(page => expect(page.locator('dialog')).toBeHidden());
     await host.keyboard.press('ArrowLeft');
     await guest.locator('#touch button:last-child').tap();
     await host.keyboard.press('Escape');
@@ -57,8 +61,13 @@ test('online invite, shared pause and matching Twin Orbit replays', async ({ bro
     expect(a.inputs.length).toBeGreaterThan(0);
     expect(a.flags >>> 16).toBeGreaterThanOrEqual(42);
     expect(a).toEqual(b);
+    expect(a.ruleset).toBe('orbit-v3');
+    expect(a).not.toHaveProperty('theme');
     await both(page => page.locator('#rematch').click());
     await both(page => expect(page.locator('dialog')).toBeHidden());
+    const seeds = await both(page => page.locator('#seedName').textContent());
+    expect(seeds[0]).toBe(seeds[1]);
+    expect(seeds[0]).not.toBe('시드 ' + a.seed);
   } finally {
     await both(page => page.close());
   }
@@ -188,4 +197,93 @@ test('different clocks seal the same tick and stall before an unknown attack', a
   expect(timelines[0]).toEqual(timelines[1]);
   expect(timelines[0].sealed.indexOf(16)).toBe(9);
   expect(timelines[0]).toMatchObject({ confirmed: 112, local: 142, frozen: true, stop: ['pause','frames','frozen'], finalBatch: [113,30] });
+});
+
+test('live stage changes switch three independent channels, preserve preferences and reset the seed', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.tracks = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.loop && this.buffer.getChannelData(0).some(x => x > 0.01))
+        window.tracks.push(Number(this.buffer.duration.toFixed(2)));
+      return start.apply(this, args);
+    };
+  });
+  await page.goto('/twin-orbit/');
+  await page.locator('#seed').fill('0');
+  await page.locator('#start').click();
+  await expect(page.locator('#seedName')).toHaveText('시드 0');
+  const snapshot = () => page.evaluate(() => ['#space', '#p0 .info canvas'].map(
+    selector => document.querySelector(selector).toDataURL()));
+  const song = () => page.evaluate(() => window.tracks.at(-1));
+  await expect.poll(song).toBe(91.2);
+  const start = await snapshot();
+  await page.locator('#stageName').click();
+  await expect.poll(song).toBe(30.72);
+  const second = await snapshot();
+  expect(second[0] !== start[0] && second[1] !== start[1]).toBe(true);
+  await page.locator('#stageName').click();
+  await expect.poll(song).toBe(30.46);
+  await expect(page.locator('#stageName')).toContainText('붉은 달');
+  await expect(page.locator('#seedName')).toHaveText('시드 0');
+  await expect(page.locator('#clock')).not.toHaveText('00:00');
+  await page.locator('#settings').click();
+  await page.locator('.themes summary').click();
+  await page.locator('[data-channel=blocks]').selectOption('ice');
+  await page.locator('[data-channel=music]').selectOption('happy');
+  await page.keyboard.press('Escape');
+  await expect.poll(song).toBe(91.2);
+  await page.locator('#stageName').click();
+  const pinned = await snapshot();
+  expect(pinned[0] === start[0] && pinned[1] === second[1]).toBe(true);
+  await page.locator('#pause').click();
+  await page.locator('#restart').click();
+  await expect(page.locator('#seedName')).not.toHaveText('시드 0');
+  await page.reload();
+  await page.locator('#settings').click();
+  await page.locator('.themes summary').click();
+  await expect(page.locator('[data-channel=blocks]')).toHaveValue('ice');
+  await expect(page.locator('[data-channel=sky]')).toHaveValue('auto');
+  await expect(page.locator('[data-channel=music]')).toHaveValue('happy');
+});
+
+test('stage adapters and effect subscribers cannot alter the deterministic match', async ({page}) => {
+  await page.goto('/twin-orbit/');
+  await expect(page.locator('#start')).toBeEnabled();
+  const result = await page.evaluate(async () => {
+    const {Orbit} = await import('/twin-orbit/engine.js?sync=1');
+    const {createMatch} = await import('/twin-orbit/match-engine.js');
+    const {createStageDirector} = await import('/twin-orbit/stages.js');
+    const {nextSeed} = await import('/twin-orbit/rules.js');
+    const errors = [], scenes = [], attacks = [];
+    const director = createStageDirector({
+      sky: () => { throw Error('sky'); }, music: () => {}, blocks: () => {},
+      label: s => scenes.push(s.index), onError: e => errors.push(e.message)
+    });
+    director.begin(60);
+    for (const tick of [1, 2399, 2400, 4799, 4800, 7199, 7200]) director.advance(tick);
+    const tape = {seed: 6, demo: true, flags: 27, defend: true, inputs: []};
+    const match = createMatch(Orbit, tape, false, e => errors.push(e.message));
+    const reference = new Orbit(6, 27, true);
+    match.on('attack', event => {
+      if (Object.isFrozen(event)) throw Error('isolated');
+    });
+    match.on('attack', event => attacks.push([event.tick, event.holes]));
+    for (let i = 0; i < 150; i++) {
+      const state = match.step();
+      reference.step(i === 50 ? 16 : 0, i === 120 ? 16 : 0, true);
+      if (state.join() !== reference.state().join()) throw Error('state divergence at ' + i);
+      state.fill(0);
+    }
+    const final = match.snapshot.join();
+    match.free();
+    reference.free();
+    const replay = createMatch(Orbit, tape, true);
+    for (let i = 0; i < 150; i++) replay.step();
+    const same = final === replay.snapshot.join();
+    replay.free();
+    return {scenes, errors, attacks, same, seed: nextSeed(0xffffffff, () => 0xffffffff)};
+  });
+  expect(result).toEqual({ scenes: [0,1,2,0], errors: ['sky','sky','sky','sky','isolated'],
+    attacks: [[51,6]], same: true, seed: 0 });
 });
