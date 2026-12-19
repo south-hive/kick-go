@@ -144,3 +144,27 @@
 @media(max-width:700px) {
   .info > .eta { font-size:11px; }
 }
+
+/* Pressure remains legible with motion reduced or the canvas hidden. */
+article[data-flight=single] { --flight:#62dcff; }
+article[data-flight=chain] { --flight:#ffb44b; }
+article[data-flight=danger] { --flight:#ff6269; }
+article[data-flight=heavy] { --flight:#ff78ce; }
+article[data-flight=counter] { --flight:var(--mint); }
+article[data-flight]:not([data-flight=""]) .board {
+  box-shadow:0 0 0 3px var(--flight),0 0 23px color-mix(in srgb,var(--flight),transparent 52%);
+}
+.info > .eta:not(.urgent) { color:var(--flight,#ffce65); }
+article[data-impact=hit] .incoming {
+  border-color:#ffbc6f;
+  box-shadow:0 0 16px #ffae566b;
+}
+article:is([data-impact=block],[data-impact=counter]) .board {
+  outline:3px solid var(--mint);
+  box-shadow:0 0 20px #5bffd991;
+}
+#volleyDemo { color:var(--mint); }
+@media(max-width:700px) {
+  .under:has(#volleyDemo) { gap:0; }
+  .under #volleyDemo, .under #recent, .under #demo { font-size:12px; padding-inline:4px; }
+}

@@ -5,6 +5,8 @@ import { setupBoards, draw, rememberNotice } from '../view/draw.js?burst=1'
 import { side, resultView, matchView } from '../view/view-model.js?burst=1'
 import { setupRace } from '../view/race.js'
 import { goalFor, ROOM_FLAGS, loadRules, rulesFor, setForFlags, nextSeed, ruleFlags } from '../game/rules.js?burst=1'
+import { attackSound } from '../audio/attack.js'
+import { attackDemo } from '../game/attack-demo.js'
 import { attachEffects } from '../view/effects.js?burst=1'
 import { createPresentation } from '../stages/presentation.js?shuffle=1'
 import { connectControls } from '../input/controls.js?burst=1'
@@ -319,6 +321,9 @@ function begin(record, playback) {
     names,
     notice: rememberNotice,
     showSurvivor: tape.version === rules.version,
+    cue: (...args) => {
+      if (preferences.effects) attackSound(...args)
+    },
     play: (frequency) => {
       if (preferences.effects) sound(frequency, 0.13, 0.07, 'triangle')
     },
@@ -341,6 +346,12 @@ function begin(record, playback) {
     : replay
       ? '기록된 입력을 재생하고 있습니다.'
       : controls()
+  if (tape.showcase) {
+    $('modeName').textContent = tape.counter ? '연쇄 · 역공 시연' : '6줄 공격 시연'
+    $('hint').textContent = tape.counter
+      ? '2P가 3줄을 발사합니다. 1P는 7줄을 터뜨려 3줄을 막고 3줄을 돌려보냅니다.'
+      : '1P가 7줄을 터뜨려 6줄을 보냅니다. 도착 후 다음 고정에서 한 줄이 올라옵니다.'
+  }
   $('transfer').textContent = ''
   document.body.classList.add('playing')
   document.activeElement?.blur()
@@ -350,6 +361,7 @@ function begin(record, playback) {
 }
 $('start').onclick = start
 $('demo').onclick = demo
+$('volleyDemo').onclick = () => begin(attackDemo(), true)
 $('recent').onclick = async () => {
   if (last) {
     begin(last, true)
@@ -384,6 +396,14 @@ function finish() {
   live = false
   syncMusic(true)
   clear()
+  if (tape.showcase) {
+    const result = tape.counter ? '3줄 방어 · 3줄 역공' : '6줄 공격'
+    return modal('<h2>' + result + '</h2><p>첫 줄이 올라오고 예고 ' + side(state, 1)[45] + '줄이 남았습니다.</p>', [
+      ['다시 보기', () => begin(tape, true), 'replay'],
+      [tape.counter ? '6줄 공격 보기' : '역공 보기', () => begin(attackDemo(!tape.counter), true), 'otherAttack'],
+      ['메뉴', menu, 'back'],
+    ])
+  }
   const { title, reason, rows } = resultView(state, names, tape)
   const completed = !replay && !tape.demo && state[4]
   if (completed) {

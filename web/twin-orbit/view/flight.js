@@ -1,3 +1,5 @@
+import { volley, contact, warningRail } from './volley.js'
+
 // Queues use server seats. No timers: pauses, replay speed and online stalls
 // all use the same game clock. The engine cancels the oldest volley first.
 export function reconcile(queue, tick, remaining) {
@@ -14,57 +16,6 @@ export function reconcile(queue, tick, remaining) {
     }
     excess -= queue.shift().count
   }
-}
-
-function point(a, b, bend, t) {
-  return [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - 4 * bend * t * (1 - t)]
-}
-
-function comet(ctx, start, end, t, color, count, reverse) {
-  const bend = Math.min(180, Math.abs(end.x - start.x) * .33) * (reverse ? -.68 : 1)
-  const at = p => point(start, end, bend, p)
-  ctx.save()
-  ctx.strokeStyle = color
-  ctx.setLineDash([4, 7])
-  ctx.lineWidth = 2
-  ctx.globalAlpha = .6
-  ctx.beginPath()
-  ctx.moveTo(start.x, start.y)
-  ctx.quadraticCurveTo((start.x + end.x) / 2, (start.y + end.y) / 2 - 2 * bend, end.x, end.y)
-  ctx.stroke()
-  ctx.setLineDash([])
-  ctx.shadowColor = color
-  ctx.shadowBlur = 12
-  ctx.lineCap = 'round'
-  for (let j = 16; j > 0; j--) {
-    const u = t - j * .013
-    if (u < 0) continue
-    ctx.globalAlpha = 1 - j / 17
-    ctx.lineWidth = 9 * ctx.globalAlpha
-    ctx.beginPath()
-    ctx.moveTo(...at(u))
-    ctx.lineTo(...at(u + .014))
-    ctx.stroke()
-  }
-  ctx.globalAlpha = 1
-  const [x, y] = at(t)
-  ctx.translate(x, y)
-  ctx.fillStyle = '#fff4ca'
-  ctx.beginPath()
-  ctx.arc(0, 0, 9, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.strokeStyle = '#fff'
-  ctx.lineWidth = 2
-  ctx.beginPath()
-  ctx.ellipse(0, 0, 18, 6, -.56, 0, Math.PI * 2)
-  ctx.stroke()
-  if (count > 1) {
-    ctx.font = 'bold 16px monospace'
-    ctx.textAlign = 'center'
-    ctx.fillStyle = 'white'
-    ctx.fillText('×' + count, 0, -17)
-  }
-  ctx.restore()
 }
 
 function warning(article, columns) {
@@ -85,7 +36,7 @@ function warning(article, columns) {
     panel.hidden = false
     panel.classList.toggle('urgent', left <= 3)
     if (timer.textContent !== text) timer.textContent = text
-    const title = first.count + '줄 착탄까지'
+    const title = (first.counter ? '역공 ' : '') + first.count + '줄 착탄까지'
     if (label.textContent !== title) label.textContent = title
     if (mask.dataset.holes !== String(first.holes)) {
       mask.dataset.holes = first.holes
@@ -105,15 +56,37 @@ export function flightLayer(seat, columns, rate) {
   const ctx = canvas.getContext('2d')
   const quiet = matchMedia('(prefers-reduced-motion: reduce)')
   const players = [0, 1].map(i => document.getElementById('p' + i))
+  // setupBoards replaces article contents but keeps the article elements.
+  for (const article of players) {
+    delete article.dataset.flight
+    delete article.dataset.impact
+  }
   const alerts = players.map(article => warning(article, columns))
   let active = false
+  const boards = players.map(article => article.querySelector('.board'))
   return (flights, time, impacts) => {
-    const moving = flights.some(queue => queue.length) || impacts.some(t => time - t < 16)
+    const moving = flights.some(queue => queue.length) || impacts.some(e => e && time - e.tick < 23)
     if (!moving && !active) return
     active = moving
-    for (const i of [0, 1]) alerts[i ^ seat](flights[i][0], time, rate)
-    canvas.hidden = !moving || quiet.matches
-    if (canvas.hidden) return
+    const animate = moving && !quiet.matches
+    canvas.hidden = !animate
+    for (const i of [0, 1]) {
+      const dst = i ^ seat, first = flights[i][0]
+      alerts[dst](first, time, rate)
+      const article = players[dst]
+      const kind = !first ? '' : first.counter ? 'counter' : first.count >= 10 ? 'heavy'
+        : first.count >= 6 ? 'danger' : first.count >= 3 ? 'chain' : 'single'
+      if (article.dataset.flight !== kind) article.dataset.flight = kind
+      const hit = impacts[i]
+      const age = hit ? time - hit.tick : Infinity
+      const effect = age >= 18 ? '' : hit.blocked ? (hit.counter ? 'counter' : 'block') : 'hit'
+      if (article.dataset.impact !== effect) article.dataset.impact = effect
+      // Shake the pixels, never the playfield coordinates or the simulation.
+      const shake = animate && age < 12 && !hit.blocked && hit.count >= 6
+        ? Math.cos(age * 1.3) * (1 - age / 12) * Math.min(6, hit.count * .7) : 0
+      boards[dst].style.translate = shake ? shake.toFixed(2) + 'px' : ''
+    }
+    if (!animate) return
     const scale = Math.min(2, devicePixelRatio)
     const w = Math.round(innerWidth * scale), h = Math.round(innerHeight * scale)
     if (canvas.width !== w || canvas.height !== h) {
@@ -122,28 +95,14 @@ export function flightLayer(seat, columns, rate) {
       ctx.setTransform(scale, 0, 0, scale, 0, 0)
     }
     ctx.clearRect(0, 0, innerWidth, innerHeight)
+    const rects = boards.map(b => b.getBoundingClientRect())
     for (const i of [0, 1]) {
-      const dst = i ^ seat
-      const age = time - impacts[i]
-      if (!flights[i].length && age >= 16) continue
-      const from = players[1 - dst].querySelector('.board').getBoundingClientRect()
-      const to = players[dst].querySelector('.incoming').getBoundingClientRect()
-      const start = { x:from.left + from.width / 2, y:from.bottom - 28 }
-      const end = { x:to.left + to.width / 2, y:to.top + to.height / 2 }
-      const color = dst ? '#55ffdf' : '#ff82b0'
-      for (const f of flights[i]) {
-        comet(ctx, start, end, Math.max(0, 1 - (f.due - time) / f.delay), color, f.count, !dst)
-      }
-      if (age >= 0 && age < 16) {
-        ctx.save()
-        ctx.globalAlpha = 1 - age / 16
-        ctx.lineWidth = 4
-        ctx.strokeStyle = color
-        ctx.beginPath()
-        ctx.arc(end.x, end.y, 10 + age * 3, 0, Math.PI * 2)
-        ctx.stroke()
-        ctx.restore()
-      }
+      const dst = i ^ seat, direction = dst ? 1 : -1
+      const from = rects[1 - dst], to = rects[dst]
+      if (flights[i].length) warningRail(ctx, to, direction, flights[i][0], time)
+      for (const f of flights[i]) volley(ctx, from, to, direction, f, time)
+      const hit = impacts[i]
+      if (hit && time - hit.tick < 23) contact(ctx, to, direction, hit, time - hit.tick)
     }
   }
 }

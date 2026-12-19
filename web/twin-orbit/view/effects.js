@@ -1,15 +1,33 @@
 import { flightLayer, reconcile } from './flight.js'
+import { pattern } from './volley.js'
 import { side } from './view-model.js?burst=1'
 const $ = id => document.getElementById(id)
 
 // A new match gets new queues. They describe in-flight visuals only.
-export function attachEffects(on, { seat, rate, names, play, showSurvivor, notice, columns }) {
+export function attachEffects(on, { seat, rate, names, play, cue, showSurvivor, notice, columns }) {
   const flights = [[], []]
-  const impacts = [-Infinity, -Infinity]
+  const impacts = [null, null]
   const paint = flightLayer(seat, columns, rate)
-  on('board', ({ player, flags, tick }) => {
+  on('board', ({ player, flags, tick, blocked, intercepted }) => {
     notice(player ^ seat, flags, tick)
-    play(flags & 2 ? 880 : flags & 32 ? 660 : flags & 4 ? 86 : 165)
+    if (flags & 2) {
+      if (intercepted) {
+        // The server can deliver multiple ticks between paints. Preserve
+        // arrivals from earlier ticks and never cancel a same-tick new send.
+        let left = intercepted
+        for (const f of flights[player]) {
+          if (f.due < tick || f.tick >= tick || !left) continue
+          const used = Math.min(f.count, left)
+          f.count -= used
+          left -= used
+          f.holes = 0
+        }
+        flights[player] = flights[player].filter(f => f.count)
+      }
+      const counter = !!(flags & 1)
+      impacts[player] = { tick, blocked: true, count: blocked || 1, counter }
+      cue(counter ? 'counter' : 'block', blocked || 1)
+    } else if (!(flags & 1)) play(flags & 32 ? 660 : flags & 4 ? 86 : 165)
   })
   on('survivor', ({ player, bonus }) => {
     if (showSurvivor)
@@ -20,26 +38,42 @@ export function attachEffects(on, { seat, rate, names, play, showSurvivor, notic
         ' 경기 계속' +
         (bonus ? ' · 생존 보너스 +' + bonus + '점' : '')
   })
+  function arrive(target, f) {
+    impacts[target] = { tick: f.due, count: f.count, counter: f.counter }
+    cue('impact', f.count)
+  }
   on('attack', event => {
     const target = 1 - event.player
-    if (event.delay) flights[target].push({ ...event })
-    else impacts[target] = event.tick
+    if (!event.delay) return arrive(target, event)
+    flights[target].push({ ...event, played: -1 })
+    if (!event.counter) cue('charge', event.count)
   })
   return (time, state) => {
-    for (const i of [0, 1]) {
-      const queue = flights[i]
+    const visible = flights.map((queue, i) => {
       const board = side(state, i)
       if (board[64]) queue.length = 0
-      if (!queue.length) continue
-      // A burst can intercept any number of rows before their arrival.
-      // Use the authoritative in-flight count before projecting the local clock.
-      if (queue[0].due <= time && !(board[118] && !board[119] && !board[45])) {
-        impacts[i] = queue[0].due
+      // Wait for confirmation of a burst impact: the defender might still
+      // cancel it on the arrival tick. The local HUD never shows negative time.
+      const confirmed = board[119] === undefined ? time : state[3]
+      for (const f of queue) {
+        if (f.due > confirmed) break
+        if (time - f.due < 18) arrive(i, f)
       }
-      reconcile(queue, state[3], board[119])
-      reconcile(queue, time)
-    }
-    paint(flights, time, impacts)
-    return flights.map(queue => queue.map(row => row.due))
+      reconcile(queue, confirmed, board[119])
+      const live = queue.filter(f => f.due > time)
+      for (const f of live) {
+        const { shots, charge, spacing } = pattern(f.count)
+        const progress = 1 - (f.due - time) / f.delay
+        const voices = Math.min(6, shots)
+        const index = Math.floor(Math.min(1, (progress - charge) / spacing) * (voices - 1))
+        if (progress >= charge && index > f.played) {
+          f.played = index
+          cue('shot', f.count, index)
+        }
+      }
+      return live
+    })
+    paint(visible, time, impacts)
+    return visible.map(queue => queue.map(row => row.due))
   }
 }

@@ -43,15 +43,19 @@ export function createMatch(Orbit, tape, playback, onError = console.error) {
       } else keys = readLocal()
       const saved = engine.step(keys[0], keys[1], !playback && !pair)
       if (!playback) tape.inputs.push(saved)
+      const before = state
       state = engine.state()
       for (let player = 0; player < 2; player++) {
         const base = 6 + player * state[5]
         const flags = state[base + 66]
         if (!flags) continue
-        emit('board', { player, flags })
+        const blocked = tape.flags & 256 ? state[base + 118] : 0
+        // Burst power consumes pending rows before any in-flight rows.
+        const intercepted = Math.max(0, blocked - before[base + 45])
+        emit('board', { player, flags, blocked, intercepted })
         if (flags & 1) {
           const count = tape.flags & 256 ? state[base + 117] : 1
-          emit('attack', { player, holes: state[base + 67], count, delay, due: state[3] + delay })
+          emit('attack', { player, counter: !!(flags & 2), holes: state[base + 67], count, delay, due: state[3] + delay })
         }
         if (flags & 64 && !state[4])
           emit('survivor', { player: 1 - player, bonus: state[6 + (1 - player) * state[5] + 63] })
