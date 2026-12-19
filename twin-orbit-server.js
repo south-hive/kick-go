@@ -1,5 +1,5 @@
 'use strict'
-const { randomBytes } = require('node:crypto')
+const { randomBytes, randomUUID } = require('node:crypto')
 const { readFileSync } = require('node:fs')
 const path = require('node:path')
 const { WebSocketServer, WebSocket } = require('ws')
@@ -8,7 +8,8 @@ const rules = require('./web/twin-orbit/rules-v4.json')
 const orbitPath = '/ws/twin-orbit'
 const engine = new WebAssembly.Module(readFileSync(path.join(__dirname, 'web/twin-orbit/engine_bg.wasm')))
 
-function attachTwinOrbit(server) {
+const { identity, Recording, connectStore } = require('./arcade-records')
+function attachTwinOrbit(server, records = connectStore()) {
   const allowed = (process.env.ALLOWED_ORIGINS || 'https://south-hive.github.io').split(',').map(s => s.trim())
   const ws = new WebSocketServer({ noServer: true, maxPayload: 512, perMessageDeflate: false })
   const rooms = new Map()
@@ -53,10 +54,49 @@ function attachTwinOrbit(server) {
       }
     }
   }
+  const writes = new Set()
+  function storeResult(room) {
+    if (!room.recording) return
+    const state = new Uint32Array(room.game.memory.buffer, room.game.state(), 6)
+    const length = 6 + 2 * state[5]
+    const entry = room.recording.finish(room, new Uint32Array(state.buffer, state.byteOffset, length))
+    room.recording = null
+    const write = records.record(entry).catch(async () => {
+      // Retrying the same match id cannot add a second win.
+      await new Promise(resolve => setTimeout(resolve, 500))
+      return records.record(entry)
+    }).then(saved => broadcast(room,{type:'recorded',id:entry.id,saved}))
+      .catch(() => broadcast(room,{type:'recorded',id:entry.id,saved:false}))
+      .finally(() => writes.delete(write))
+    writes.add(write)
+  }
+  async function readBook(p, m) {
+    p.reading = true
+    const player = identity(m)
+    try {
+      if (!records || !player.id) return send(p,{type:'book',available:false})
+      let data
+      if (m.page === 'history') {
+        await records.name(player)
+        data = await records.history(player.id, Number.isSafeInteger(m.offset) && m.offset>=0 && m.offset<=1000000 ? m.offset : 0)
+      } else if (m.page === 'cpu') data = await records.cpu(player.id,m.counter)
+      else if (m.page === 'replay' && typeof m.id === 'string') data = await records.replay(player.id,m.id)
+      else return
+      send(p,{ type:'book', available:true, data })
+    } catch {
+      send(p,{type:'book',available:false})
+    } finally {
+      p.close()
+    }
+  }
   function lobby(room) {
+    room.names = room.players.map((p,i)=>p.player.name || (i+1)+'P')
+    if (room.names[0]===room.names[1]) room.names[1]+=' (2)'
+
     room.players.forEach((p, seat) =>
       send(p, {
         type: 'room',
+        names: room.names,
         code: room.code,
         seat,
         count: room.players.length,
@@ -66,11 +106,24 @@ function attachTwinOrbit(server) {
         timeline: room.players.every(x => x.timeline),
       }),
     )
+    if (records && room.players.length===2) {
+      const [a,b] = room.players.map(x=>x.player.id)
+      if (a && b && a!==b) {
+        Promise.all([records.stats(a),records.stats(b),records.stats(a,b)])
+          .then(([first,second,duels])=>{
+            if (room.phase==='lobby' && rooms.get(room.code)===room)
+              broadcast(room,{type:'matchup', totals:[first,second], duels})
+          }).catch(()=>{})
+      }
+    }
   }
   function handle(p, m) {
     if (!m || typeof m !== 'object') return p.close(1008)
     const r = p.room
     if (!r) {
+      if (p.reading) return
+      if (m.type === 'records') return void readBook(p,m)
+      p.player = identity(m)
       const set = rules.sets.find(s => s.id === (m.ruleset ?? rules.id))
       if (!set) return p.close(1008, 'ruleset')
       p.roundSeed = m.ruleset === set.id
@@ -106,6 +159,7 @@ function attachTwinOrbit(server) {
         p.room = target
         target.since = Date.now()
       } else return p.close(1008)
+      if (records) records.name(p.player).catch(()=>{})
       lobby(p.room)
       return
     }
@@ -166,6 +220,9 @@ function attachTwinOrbit(server) {
         r.game = new WebAssembly.Instance(engine).exports
         r.game.start(r.seed, r.flags, 0)
         r.tick = 0
+        const [a,b] = r.players.map(x=>x.player.id)
+        r.recording = records && a && b && a!==b ? new Recording() : null
+        r.matchId = r.recording?.id ?? randomUUID()
       }
       clear(r)
       r.phase = 'play'
@@ -180,7 +237,7 @@ function attachTwinOrbit(server) {
         x.frozen = false
       }
       r.next = r.startAt + 1000 / rules.tickRate
-      broadcast(r, { type: resume ? 'resume' : 'start', seed: r.seed, flags: r.flags,
+      broadcast(r, { type: resume ? 'resume' : 'start', seed: r.seed, flags: r.flags, matchId: r.matchId, ranked: !!r.recording,
         run: r.run, base: r.base, startAt: r.startAt, flight: r.flight })
     }
   }
@@ -248,12 +305,14 @@ function attachTwinOrbit(server) {
           return keys
         })
         r.game.step(a, b, 0)
+        r.recording?.append(a,b)
         // The fifth u32 of the engine state is the match result.
         const result = new Uint32Array(r.game.memory.buffer, r.game.state(), 5)[4]
         broadcast(r, [++r.tick, a, b, result, r.players[0].seq, r.players[1].seq])
         r.next = r.synced ? r.startAt + (r.tick - r.base + 1) * 1000 / rules.tickRate : r.next + 1000 / rules.tickRate
         if (result) {
           r.phase = 'done'
+          storeResult(r)
           clear(r)
         }
       }
@@ -266,6 +325,8 @@ function attachTwinOrbit(server) {
     clearInterval(heartbeat)
     for (const p of ws.clients) p.terminate()
     await new Promise(resolve => ws.close(resolve))
+    await Promise.allSettled([...writes])
+    await records?.close?.()
   }
   return { rooms, close }
 }

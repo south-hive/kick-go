@@ -1,4 +1,5 @@
-import { rooms, invitation } from './online.js?burst=1'
+import { createRecords, playerNames } from './records.js?records=1'
+import { rooms, invitation } from './online.js?records=1'
 import { Prediction } from './prediction.js'
 import { setupBoards, draw, rememberNotice } from './draw.js?burst=1'
 import { side, resultView, matchView } from './view-model.js?burst=1'
@@ -22,6 +23,8 @@ const save = (k, v) => {
     localStorage.setItem('orbit.' + k, JSON.stringify(v))
   } catch {}
 }
+const records = createRecords({ modal, get, save, replay: record => begin(record, true) })
+$('bookOpen').onclick = records.book
 const { solo, duo } = keyProfiles(get, save)
 const input = createInput()
 function profile() {
@@ -288,7 +291,13 @@ function begin(record, playback) {
   clear()
   match?.free()
   tape = playback ? record : { ...record, ruleset: rules.id }
-  if (!playback && !tape.demo) previousSeed = tape.seed
+  if (!playback && !tape.demo) {
+    previousSeed = tape.seed
+    if (!tape.online) {
+      tape.names = records.localNames()
+      delete tape.matchId
+    }
+  }
   replay = playback
   live = true
   paused = false
@@ -298,7 +307,7 @@ function begin(record, playback) {
   setupBoards(api.shape, rules)
   match = createMatch(api.Orbit, tape, replay)
   state = match.snapshot
-  names = ['1P', tape.flags & 4 ? 'CPU ' + ((tape.flags >> 3) & 7) : '2P']
+  names = playerNames(tape.names, tape.flags & 4 ? 'CPU ' + ((tape.flags >> 3) & 7) : '')
   if (net.connected) names[net.seat] += ' (나)'
   activeEffects = attachEffects(match.on, {
     seat: net.seat ?? 0,
@@ -374,25 +383,21 @@ function finish() {
   live = false
   syncMusic(true)
   clear()
-  if (!replay) {
-    last = tape
-    save('tape', last)
-  }
   const { title, reason, rows } = resultView(state, names, tape)
+  const completed = !replay && !tape.demo && state[4]
+  if (completed) {
+    records.finish(tape, state, playerNames(tape.names), net.seat, rows[2].slice(1))
+    if (!(tape.flags & 4)) {
+      last = tape
+      save('tape', last)
+    }
+  }
   modal(
-    '<h2>' +
-      title +
-      '</h2><table><tr><th>구분</th><th>' +
-      names[0] +
-      '</th><th>' +
-      names[1] +
-      '</th></tr>' +
+    '<h2></h2><table><tr><th>구분</th><th></th><th></th></tr>' +
       rows
         .map((r) => '<tr>' + r.map((v) => '<td>' + v.toLocaleString() + '</td>').join('') + '</tr>')
         .join('') +
-      '</table><p>' +
-      reason +
-      '</p>',
+      '</table><p></p><small id="recordNote"></small>',
     [
       [tape.demo ? '다시 시연' : '재대전', restart, 'rematch'],
       [
@@ -406,6 +411,12 @@ function finish() {
       ['메뉴', menu, 'back'],
     ],
   )
+  $('content').querySelector('h2').textContent = title
+  $('content').querySelector('p').textContent = reason
+  const headers = $('content').querySelectorAll('th')
+  names.forEach((name, i) => { headers[i+1].textContent = name })
+  if (completed) $('recordNote').textContent = tape.flags & 4 ? '컴퓨터전 · 판수와 승수만 기록'
+    : tape.ranked ? '서버 전적 저장 중…' : '이 기기에서만 기록'
 }
 // Keep recordings in server order. Present the guest's board on the left.
 function renderMatch(now) {
@@ -489,6 +500,11 @@ function onlinePause() {
   ])
 }
 const net = rooms({
+  records,
+  onRecorded(m) {
+    if (m.id === tape?.matchId && !replay && $('recordNote'))
+      $('recordNote').textContent = m.saved ? '서버 전적 저장 완료' : '서버 저장 실패 · 기기 기록 확인'
+  },
   modal,
   menu,
   unlock,
@@ -554,6 +570,7 @@ async function load() {
       },
     )
     api = engine
+    $('bookOpen').disabled = false
     $('start').disabled = false
     $('start').textContent = online ? '온라인 대전 열기' : '▶　대전 시작'
     menu()

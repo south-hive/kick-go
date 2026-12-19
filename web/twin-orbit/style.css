@@ -1123,3 +1123,39 @@ article[data-threat="warn"] .board, article[data-threat="danger"] .board {
 @media (max-width:349px) and (orientation:portrait) {
   #game.manual { padding-block: 2px; }
 }
+
+/* Match book */
+.playing #bookOpen { display: none; }
+.stat span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#book input, #roomNickname {
+  font: inherit; margin: 5px 0 14px; padding-inline: 12px;
+  background: #0c132d; border-radius: 8px; border: 1px solid var(--edge);
+}
+#book .seg { margin: 4px 0 12px; }
+#book .seg button { padding-inline: 5px; min-height: 44px; }
+#book .seg button[aria-pressed=true] { background: var(--mint); color: #14233a; }
+#recordStatus, #recordNote { font-size: 13px; color: #b2c1e1; }
+#rivalStats, #versusNames { line-height: 1.65; }
+#versusNames, #content h2, #content th, .duelRow { overflow-wrap: anywhere; }
+.duelTotals {
+  margin: 12px 0; padding: 14px; border-radius: 10px; background: #26325c;
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between;
+}
+.duelTotals small { flex-basis: 100%; color: #d4ddf6; }
+.duelRow {
+  border-top: 1px solid var(--edge); display: grid; align-items: center;
+  grid-template-columns: 28px minmax(0,1fr) auto; gap: 10px; padding-block: 14px;
+  line-height: 1.65; color: #b4c5e5; font-size: 13px;
+}
+.duelRow b, .duelScore { color: white; font-size: 16px; }
+.duelRow summary { color: var(--accent); cursor: pointer; }
+.duelRow button { min-height: 44px; padding-inline: 10px; font-size: 14px; }
+.outcome { text-align: center; font-size: 18px; }
+.outcome.W { color: var(--mint); }
+.outcome.L { color: #ff92a5; }
+.localArchive { width: 100%; margin-top: 12px; }
+@media(max-width: 420px) {
+  body:not(.playing) nav button { padding-inline: 7px; }
+  .duelRow { gap: 6px; grid-template-columns: 18px minmax(0,1fr) auto; }
+  #book table { font-size: 13px; }
+}

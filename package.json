@@ -9,10 +9,12 @@
     "build:release": "node scripts/stamp-release.js"
   },
   "dependencies": {
-    "ws": "^8.23.4"
+    "ws": "^8.23.4",
+    "postgres": "3.4.8"
   },
   "devDependencies": {
-    "@playwright/test": "^1.63.0"
+    "@playwright/test": "^1.63.0",
+    "@electric-sql/pglite": "0.3.14"
   },
   "engines": {
     "node": ">=20"

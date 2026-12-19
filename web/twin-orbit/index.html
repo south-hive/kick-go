@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#090d24" />
     <title>쌍궤도 · Twin Orbit</title>
     <link rel="stylesheet" href="./fonts/noto.css" />
-    <link rel="stylesheet" href="./style.css?burst=1" />
+    <link rel="stylesheet" href="./style.css?records=1" />
   </head>
   <body>
     <canvas id="space" aria-hidden="true"></canvas>
@@ -36,6 +36,7 @@
         >← 틈의 오락실
       </a>
       <nav>
+        <button id="bookOpen" disabled>전적</button>
         <button id="how">게임 방법</button
         ><button id="settings" aria-label="조작과 소리, 스테이지 설정">
           <svg viewBox="0 0 24 24">
@@ -133,6 +134,6 @@
     </main>
     <dialog id="dialog" class="panel"><div id="content"></div></dialog>
     <script src="../config.js"></script>
-    <script type="module" src="./game.js?burst=1"></script>
+    <script type="module" src="./game.js?records=1"></script>
   </body>
 </html>

@@ -26,7 +26,7 @@ for (const dir of ['twin-orbit', 'twin-orbit/fonts', 'twin-orbit/fonts/files']) 
 const binaryTypes = { '.wasm': 'application/wasm', '.orb': 'application/octet-stream', '.woff2': 'font/woff2', '.png': 'image/png' };
 const types = { '.json': 'application/json', '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
 
-function createGameServer({ automatic = true, firstPlayer } = {}) {
+function createGameServer({ automatic = true, firstPlayer, records } = {}) {
   const rooms = new Map();
   const server = http.createServer((req, res) => {
     let pathname;
@@ -40,7 +40,7 @@ function createGameServer({ automatic = true, firstPlayer } = {}) {
       res.writeHead(200, { 'Content-Type': binaryTypes[path.extname(file)] || types[path.extname(file)] + '; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }); res.end(data);
     });
   });
-  const orbit = attachTwinOrbit(server);
+  const orbit = attachTwinOrbit(server, records);
   const naval = attachNaval(server);
   const lobby = attachLobby(server,{alkkagi:rooms,naval:naval.rooms});
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });

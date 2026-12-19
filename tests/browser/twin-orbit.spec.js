@@ -430,3 +430,47 @@ test('burst pressure drops from danger to warning to clear, with independent loc
   await page.locator('#replay').click();
   await expect(page.locator('table')).toHaveText(result);
 });
+
+test('match book keeps CPU totals only and separates local duels from playbacks', async ({ page }) => {
+  await page.setViewportSize({width:360,height:640});
+  await page.goto('/twin-orbit/');
+  await page.locator('#bookOpen').click();
+  await page.fill('#playerName','은하');
+  await page.click('[data-book=local]');
+  await page.fill('#partner','유성');
+  await page.click('#bookClose');
+  await page.evaluate(async () => {
+    const {createRecords}=await import('/twin-orbit/records.js?records=1');
+    const get=(k,d)=>JSON.parse(localStorage.getItem('orbit.'+k))??d;
+    const save=(k,v)=>localStorage.setItem('orbit.'+k,JSON.stringify(v));
+    const book=createRecords({get,save});
+    for(const [flags,winner,demo] of [[29,1,true],[29,0],[29,1],[29,2],[365,3]]) {
+      book.finish({flags,demo,seed:123,inputs:[16]},[0,0,0,0,winner]);
+    }
+  });
+  const raw = await page.evaluate(()=>[localStorage['orbit.tape'], localStorage['orbit.duels'], JSON.parse(localStorage['orbit.cpuTotals'])]);
+  expect(raw).toEqual([undefined,undefined,{'2':{kind:2,games:2,wins:1},'29':{kind:29,games:1,wins:0}}]);
+  await page.reload();
+  await page.click('#bookOpen');
+  await page.click('[data-book=cpu]');
+  await expect(page.locator('#matches tr')).toHaveCount(3);
+  await expect(page.locator('#matches tr').nth(1).locator('td')).toHaveText(['6종 · 공방전 · 3단계','2','1']);
+  await expect(page.locator('#matches tr').nth(2).locator('td')).toHaveText(['7종 · 모아치기 · 5단계','1','0']);
+  await page.click('#bookClose');
+  await page.locator('#opponent button').nth(1).click();
+  await page.click('#start');
+  await expect(page.locator('#p0 .stat span')).toHaveText('은하');
+  for(let i=0;i<25 && !(await page.locator('#rematch').count());i++) {
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(55);
+  }
+  await page.click('#back');
+  await page.click('#bookOpen');
+  await page.click('[data-book=local]');
+  await expect(page.locator('.duelRow')).toContainText('은하 vs 유성');
+  expect(await page.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await page.click('.duelRow button');
+  await expect(page.locator('#rematch')).toBeVisible();
+  expect(await page.evaluate(()=>JSON.parse(localStorage['orbit.duels']).length)).toBe(1);
+});

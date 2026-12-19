@@ -1,3 +1,4 @@
+import { serverUrl, playerNames } from './records.js?records=1'
 import { setForFlags } from './rules.js?burst=1'
 import { Clock, Timeline } from './timeline.js?stages=1'
 const $ = (id) => document.getElementById(id)
@@ -8,6 +9,8 @@ export function invitation() {
 }
 
 export function rooms({
+  records,
+  onRecorded,
   modal,
   menu,
   unlock,
@@ -78,6 +81,9 @@ export function rooms({
           demo: false,
           inputs: [],
           online: true,
+          names: playerNames(room.names),
+          matchId: m.matchId,
+          ranked: !!m.ranked,
         },
         false,
       )
@@ -134,6 +140,7 @@ export function rooms({
         ' · 시드 ' +
         seed +
         '</p>' +
+        '<div id="versusNames"></div><div id="rivalStats"></div>' +
         '<p id="roomStatus" role="status">' +
         (joined
           ? '두 명이 모였습니다. 양쪽이 준비하면 시작합니다.'
@@ -145,6 +152,7 @@ export function rooms({
         '<input id="invite" aria-label="초대 주소" readonly hidden>',
       [['방 나가기', menu, 'leave'], ...(joined ? [['준비 완료', ready, 'ready']] : [])],
     )
+    $('versusNames').textContent = playerNames(room.names).slice(0,count).join('  vs  ')
     if (!joined && seat === 0) {
       const button = document.createElement('button')
       button.id = 'copy'
@@ -159,8 +167,7 @@ export function rooms({
     modal('<h2>서버 연결 중…</h2><p>서버가 쉬고 있으면 첫 연결에 1분 정도 걸릴 수 있습니다.</p>', [
       ['취소', menu, 'leave'],
     ])
-    const url = new URL('/ws/twin-orbit', window.KICK_GO_SERVER || location.origin)
-    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+    const url = serverUrl()
     const unavailable = '대전 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'
     const handshakeError = request.flags & 256
       ? '모아치기 방을 열지 못했습니다. 서버가 모아치기를 지원하는지 확인해 주세요.'
@@ -179,6 +186,7 @@ export function rooms({
       timeout = setTimeout(() => fail(handshakeError), 8000)
       send({
         ...request,
+        ...(url.protocol === 'wss:' || url.host === location.host ? records.identity() : {}),
         version: getRules().version,
         ruleset: setForFlags(request.flags ?? 0).id,
         sets: getRules().sets.map((s) => s.id),
@@ -219,6 +227,12 @@ export function rooms({
           room = m
           lobby()
           break
+        case 'recorded':
+          onRecorded(m)
+          break
+        case 'matchup':
+          records.matchup(m, room.seat)
+          break
         case 'clock':
           clock.measure(m.sent, m.server, performance.now())
           if (remaining && --remaining === 0) send({ type: 'ready', rtt: clock.best.rtt })
@@ -245,6 +259,7 @@ export function rooms({
   function choose(seed, flags, invite = '') {
     modal(
       '<h2>온라인 대전</h2><p>방을 만들면 선택한 경기 방식과 도구, 시드로 대전합니다. 초대받았다면 방 코드를 입력하세요.</p>' +
+        '<label for="roomNickname">내 닉네임</label><input id="roomNickname" maxlength="16" autocomplete="off" placeholder="이름 입력">' +
         '<label for="joinCode">방 코드</label><input id="joinCode" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="예시 A3F72B">',
       [
         ['취소', menu, 'leave'],
@@ -252,6 +267,9 @@ export function rooms({
         ['입장', () => connect({ type: 'join', code: $('joinCode').value }), 'joinRoom'],
       ],
     )
+    const alias = $('roomNickname')
+    alias.value = records.identity().nickname
+    alias.oninput = () => records.setName(alias.value)
     const input = $('joinCode')
     input.value = invite
     input.oninput = () => {
