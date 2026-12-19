@@ -1,5 +1,10 @@
+import { panorama } from './racing.js'
 // Original low-resolution orbital panorama. Draw once per viewport.
 export function sky(theme = 'sunset') {
+  if (theme === 'coast' || theme === 'night') {
+    const canvas = document.querySelector('#space')
+    return panorama(canvas, theme === 'night', canvas.clientWidth / Math.max(1, canvas.clientHeight))
+  }
   const aurora = theme === 'aurora',
     ember = theme === 'ember'
   const canvas = document.querySelector('#space'),

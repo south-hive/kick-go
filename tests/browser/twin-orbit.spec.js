@@ -245,12 +245,21 @@ test('live stage changes switch three independent channels, preserve preferences
   await expect.poll(song).toBe(91.2);
   const start = await snapshot();
   await page.locator('#stageName').click();
-  await expect.poll(song).toBe(30.72);
+  await expect.poll(song).toBe(92.16);
   const second = await snapshot();
   expect(second[0] !== start[0] && second[1] !== start[1]).toBe(true);
   await page.locator('#stageName').click();
-  await expect.poll(song).toBe(30.46);
+  await expect.poll(song).toBe(91.39);
   await expect(page.locator('#stageName')).toContainText('붉은 달');
+  await page.locator('#stageName').click();
+  await expect.poll(song).toBeCloseTo(105, 0);
+  await expect(page.locator('#stageName')).toContainText('해안 드라이브');
+  const coast = await snapshot();
+  await page.locator('#stageName').click();
+  await expect.poll(song).toBeCloseTo(99.245, 0);
+  await expect(page.locator('#stageName')).toContainText('심야 서킷');
+  const night = await snapshot();
+  expect(new Set([start[0], second[0], coast[0], night[0]]).size).toBe(4);
   await expect(page.locator('#seedName')).toHaveText('시드 0');
   await expect(page.locator('#clock')).not.toHaveText('00:00');
   await page.locator('#settings').click();
@@ -287,7 +296,7 @@ test('stage adapters and effect subscribers cannot alter the deterministic match
       label: s => scenes.push(s.index), onError: e => errors.push(e.message)
     });
     director.begin(60);
-    for (const tick of [1, 2399, 2400, 4799, 4800, 7199, 7200]) director.advance(tick);
+    for (const tick of [1, 5471, 5472, 11001, 11002, 16485, 16486, 22785, 22786, 28740, 28741]) director.advance(tick);
     const tape = {version: 4, seed: 6, demo: true, flags: 27, defend: true, inputs: []};
     const match = createMatch(Orbit, tape, false, e => errors.push(e.message));
     const reference = new Orbit(6, 27, true);
@@ -310,7 +319,7 @@ test('stage adapters and effect subscribers cannot alter the deterministic match
     replay.free();
     return {scenes, errors, attacks, same, seed: nextSeed(0xffffffff, () => 0xffffffff)};
   });
-  expect(result).toEqual({ scenes: [0,1,2,0], errors: ['sky','sky','sky','sky','isolated'],
+  expect(result).toEqual({ scenes: [0,1,2,3,4,0], errors: [...Array(6).fill('sky'),'isolated'],
     attacks: [[51,6]], same: true, seed: 0 });
 });
 
@@ -473,4 +482,27 @@ test('match book keeps CPU totals only and separates local duels from playbacks'
   await page.click('.duelRow button');
   await expect(page.locator('#rematch')).toBeVisible();
   expect(await page.evaluate(()=>JSON.parse(localStorage['orbit.duels']).length)).toBe(1);
+});
+
+test('mobile listening room seeks the drift, switches songs and starts the chosen stage', async ({page}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/twin-orbit/listen.html?track=night');
+  const seek = page.locator('#position');
+  const position = () => seek.evaluate(el => el.valueAsNumber);
+  await expect(page.locator('#track option')).toHaveCount(5);
+  await expect(page.locator('#status')).toContainText('174');
+  await page.locator('#jump').click();
+  await expect.poll(position).toBeGreaterThan(38.05);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  for (const [id, seconds] of [['coast', 105], ['tide', 92.16], ['meteor', 91.392], ['happy', 91.2], ['night', 99.245]]) {
+    await page.locator('#track').selectOption(id);
+    await expect(page.locator('#play')).toHaveText('정지');
+    expect(Number(await seek.getAttribute('max'))).toBeCloseTo(seconds, 0);
+    await expect.poll(position).toBeGreaterThan(0);
+  }
+  await page.locator('#open-game').click();
+  await page.locator('#start').click();
+  await expect(page.locator('#stageName')).toContainText('심야 서킷');
+  await page.locator('#stageName').click();
+  await expect(page.locator('#stageName')).toContainText('노을');
 });

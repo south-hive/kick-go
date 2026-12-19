@@ -3,86 +3,223 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Happy Song · 쌍궤도</title>
+    <title>쌍궤도 · 음악 감상실</title>
     <link rel="stylesheet" href="./fonts/noto.css" />
     <link rel="stylesheet" href="./style.css?stages=1" />
     <style>
+      header {
+        position: static;
+      }
       body {
-        display: grid;
-        place-items: center;
-        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+        min-height: 430px;
+        background: #0c1323;
+        --accent: var(--mint);
       }
-      main {
-        text-align: center;
+      body[data-sky='night'] {
+        --accent: #ff9ed4;
       }
-      main img {
-        width: 74px;
-      }
-      h1 {
-        font: bold 30px/1.2 system-ui;
-        letter-spacing: 0.02em;
-        margin: 14px 0 0;
-        text-shadow: none;
-      }
-      p {
-        font-size: 14px;
-        margin: 9px 0 20px;
-      }
-      #keys {
-        display: block;
-        width: 100%;
-        border-radius: 6px;
-      }
-      .transport {
+      header,
+      nav,
+      .transport,
+      .controls,
+      .title {
         display: flex;
         align-items: center;
-        gap: 12px;
-        margin-top: 18px;
+        gap: 14px;
       }
-      #position {
-        width: 100%;
-        min-width: 0;
-        height: 44px;
-        accent-color: var(--mint);
-        padding: 0;
-        cursor: pointer;
+      header,
+      main {
+        padding: 12px clamp(16px, 4vw, 80px);
       }
-      output {
-        color: var(--mint);
-        font: 600 14px monospace;
+      header {
+        justify-content: space-between;
+        border-bottom: 1px solid var(--edge);
       }
-      #play:hover:not(:disabled) {
-        background: #a4ffe8;
+      header img {
+        width: 36px;
       }
-      button {
-        background: var(--mint);
-        color: #041934;
-        min-width: 84px;
-        padding: 0 8px;
+      h1 {
+        all: unset;
+        font:
+          800 19px/1.25 'Noto Sans KR Variable',
+          sans-serif;
+        letter-spacing: -0.5px;
+        margin: 0;
+        text-shadow: none;
       }
       a {
-        display: inline-block;
-        color: var(--muted);
-        padding: 14px 10px 6px;
         text-decoration: none;
+        color: var(--muted);
         font-size: 14px;
+        padding: 8px 0;
+      }
+      #open-game {
+        color: var(--accent);
+      }
+      #space {
+        position: static;
+        flex: 1;
+        min-height: 0;
+        height: 0;
+        width: 100%;
+        z-index: auto;
+      }
+      main {
+        border-top: 1px solid var(--edge);
+        background: linear-gradient(#151d36, #0c1323);
+        padding-bottom: max(14px, env(safe-area-inset-bottom));
+      }
+      #track {
+        font:
+          700 16px 'Noto Sans KR Variable',
+          sans-serif;
+        color: white;
+        border: none;
+        background: #151d36;
+        cursor: pointer;
+        height: 44px;
+      }
+      #status {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 0 4px 4px;
+      }
+      #keys {
+        height: 60px;
+        width: 100%;
+        min-width: 0;
+        border-radius: 6px;
+      }
+      #play {
+        background: var(--accent);
+        color: #0c1323;
+        min-width: 80px;
+        font-weight: 800;
+      }
+      #play:hover {
+        filter: brightness(1.1);
+      }
+      #jump {
+        white-space: nowrap;
+        color: var(--accent);
+        font-size: 14px;
+      }
+      #position {
+        min-width: 0;
+        flex: 1;
+        height: 44px;
+        margin: 0;
+        cursor: pointer;
+        accent-color: var(--accent);
+      }
+      output {
+        color: var(--accent);
+        font: 600 15px monospace;
+      }
+      .transport {
+        margin-top: 8px;
+      }
+      @media (max-width: 720px) {
+        .controls {
+          display: grid;
+          grid-template-columns: 1fr auto;
+          gap: 6px;
+        }
+        #keys {
+          grid-column: 1/-1;
+          height: 40px;
+        }
+        .controls:has(#jump[hidden]) #keys {
+          height: 54px;
+        }
+        header,
+        nav,
+        .title,
+        .transport {
+          gap: 8px;
+        }
+        a,
+        #jump,
+        #status {
+          font-size: 12px;
+        }
+        #jump {
+          padding: 0 8px;
+          white-space: normal;
+          max-width: 112px;
+          word-break: keep-all;
+        }
+        header img {
+          width: 27px;
+        }
+        h1 {
+          font-size: 16px;
+        }
+        #track {
+          font-size: 15px;
+        }
+        #play {
+          min-width: 66px;
+        }
+        main {
+          padding-top: 6px;
+        }
+      }
+      @media (max-height: 490px) and (orientation: landscape) {
+        body {
+          min-height: 315px;
+        }
+        header,
+        main {
+          padding: 3px 12px;
+        }
+        .controls {
+          display: flex;
+        }
+        #keys {
+          max-height: 40px;
+        }
+        .transport {
+          margin-top: 0;
+        }
+      }
+      @media (min-width: 721px) {
+        #status {
+          white-space: nowrap;
+        }
       }
     </style>
   </head>
   <body>
+    <header>
+      <div class="title">
+        <img src="./frog.svg" alt="" />
+        <h1>음악 감상실</h1>
+      </div>
+      <nav>
+        <a href="./music-credits.txt" target="_blank" rel="noopener">음악 출처</a>
+        <a id="open-game" href="./">게임 열기 →</a>
+      </nav>
+    </header>
     <canvas id="space" aria-hidden="true"></canvas>
-    <main class="panel">
-      <img src="./frog.svg" alt="" />
-      <h1>Happy Song</h1>
-      <p id="status">쌍궤도 · 피아노 3성부 · 75 BPM</p>
-      <canvas id="keys" width="1050" height="165" aria-label="연주 중인 피아노 건반"></canvas>
+    <main>
+      <div class="controls">
+        <div>
+          <select id="track" aria-label="곡 선택"></select>
+          <p id="status"></p>
+        </div>
+        <button id="jump" hidden></button>
+        <canvas id="keys" width="1050" height="165" aria-label="연주 중인 피아노 건반"></canvas>
+      </div>
       <div class="transport">
         <button id="play" disabled>준비 중</button>
-        <input type="range" id="position" value="0" min="0" max="91.2" step="0.01" aria-label="재생 위치" />
+        <input type="range" id="position" value="0" min="0" max="91.2" step="0.001" aria-label="재생 위치" />
         <output id="time">0:00</output>
       </div>
-      <a href="./">쌍궤도 열기 →</a>
     </main>
-    <script type="module" src="./listen.js?stages=1"></script>
+    <script type="module" src="./listen.js?race=1"></script>
   </body>
 </html>

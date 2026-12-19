@@ -5,3 +5,11 @@ or the original performance are included. Public use rights for the underlying
 composition and arrangement have not been verified.
 
 별빛 왈츠 and 유성 열차 are original piano pieces for Twin Orbit.
+
+파도를 추월해 and 레드라인 are original Twin Orbit arrangements and compositions.
+Piano, acoustic guitar, nylon guitar and electric bass single notes from
+Tonejs Instruments by Nicholaus P. Brosowsky
+https://github.com/nbrosowsky/tonejs-instruments/tree/622c2f1c32c8cfce4158ddc3eb26e518ddef37e5
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+Samples were trimmed, pitch-shifted, sequenced, mixed with synthesized
+instruments and effects, and encoded in stereo MP3.

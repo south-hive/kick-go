@@ -1,5 +1,5 @@
 import happy from './happy-score.js'
-import { composition } from './stage-scores.js'
+import { composition } from './stage-scores.js?race=1'
 
 // A bank of resonant partials fitted to five registers of the supplied performance.
 // Rows hold frequency in Hz, relative level, decay rate and attack time in ms.

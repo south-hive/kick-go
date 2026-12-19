@@ -1,4 +1,4 @@
-// Two original piano miniatures. The unit is an eighth note.
+// Two original piano pieces. The unit is an eighth note.
 const waltz = [
   [50,57,65, [74,77,81,79,77,76]], [46,53,62, [74,0,72,74,77,0]],
   [43,50,58, [70,74,79,81,79,77]], [45,52,61, [76,0,73,69,0,0]],
@@ -19,23 +19,58 @@ const train = [
   [48,55,64,[84,0,79,76,72,76,79,81]], [45,52,60,[84,81,79,76,72,69,72,76]],
   [41,48,57,[77,0,81,77,74,0,77,74]], [43,50,59,[71,74,79,0,67,0,71,0]],
 ]
+// A contrasting middle section and a varied reprise, 48 bars per piece.
+const moon = [
+  [53,60,69,[81,0,84,81,79,77]], [52,60,67,[76,0,79,84,0,0]],
+  [50,57,65,[86,84,81,77,76,74]], [45,52,64,[73,0,76,81,0,0]],
+  [46,53,62,[82,0,81,77,74,72]], [43,50,58,[70,74,79,82,81,79]],
+  [48,55,64,[76,79,84,88,86,84]], [53,60,69,[81,0,77,72,0,0]],
+  [41,48,57,[69,72,77,81,79,77]], [46,53,62,[74,0,77,82,0,0]],
+  [48,55,64,[84,0,79,76,74,72]], [45,52,64,[69,73,76,81,0,0]],
+  [43,50,58,[82,81,79,74,70,74]], [50,57,65,[77,76,74,69,65,69]],
+  [46,53,62,[70,74,77,82,81,77]], [45,52,61,[76,0,73,69,0,0]],
+]
+const express = [
+  [45,52,60,[69,72,76,81,0,79,76,72]], [40,47,55,[71,76,79,83,0,79,76,71]],
+  [41,48,57,[72,77,81,84,83,81,77,76]], [48,55,64,[79,0,76,72,0,67,69,71]],
+  [50,57,65,[74,77,81,86,0,84,81,77]], [45,52,60,[76,72,69,72,76,81,0,79]],
+  [47,54,62,[78,81,83,86,83,81,78,74]], [40,47,56,[80,0,76,71,68,71,76,80]],
+  [45,52,60,[81,0,84,83,81,76,0,72]], [43,50,59,[79,0,83,81,79,74,0,71]],
+  [41,48,57,[77,81,84,89,88,84,81,77]], [40,47,55,[76,0,79,83,88,0,83,79]],
+  [50,57,65,[86,84,81,77,74,77,81,84]], [41,48,57,[81,79,77,72,69,72,77,81]],
+  [43,50,59,[83,79,74,71,67,71,74,79]], [43,50,59,[77,0,74,71,0,67,69,71]],
+]
 export function composition(id) {
   const slow = id === 'tide'
-  const bars = slow ? waltz : train
+  const head = slow ? waltz : train
+  const bars = [...head, ...(slow ? moon : express), ...head]
   const voices = [[], [], []]
   const size = slow ? 6 : 8
   bars.forEach(([bass, fifth, third, melody], bar) => {
     const at = bar * size
-    melody.forEach((note,i) => {
+    const bridge = bar >= 16 && bar < 32
+    const reprise = bar >= 32
+    melody.forEach((note, i) => {
       if (!note) return
       let length = 1
       while (melody[i + length] === 0) length++
-      voices[0].push([at + i, note, length * 0.88, i % 2 ? 76 : 92])
+      const velocity = (i % 2 ? 76 : 92) + (bridge ? -9 : reprise ? 4 : 0)
+      voices[0].push([at + i, note, length * 0.88, velocity])
+      if (reprise && i % 2 === 0) voices[0].push([at + i + 0.04, note - 12, length * 0.8, 38])
     })
     voices[1].push([at, bass, slow ? 2.7 : 1.5, 64])
     if (!slow) voices[1].push([at + 4, fifth, 1.5, 58])
-    for (const beat of (slow ? [2, 4] : [1, 3, 5, 7])) {
-      voices[2].push([at + beat, third, 0.85, 47], [at + beat, fifth, 0.85, 40])
+    if (bridge || reprise) {
+      const pattern = slow ? [fifth, third, fifth + 12, third, fifth] :
+        [fifth, third, fifth + 12, third, fifth, third, fifth + 12]
+      pattern.forEach((pitch, i) => {
+        voices[2].push([at + i + 1, pitch, 0.96, (reprise ? 50 : 40) + (i % 2 ? 6 : 0)])
+      })
+      if (reprise) voices[1].push([at + size / 2, bass + 12, 1.4, 43])
+    } else {
+      for (const beat of (slow ? [2, 4] : [1, 3, 5, 7])) {
+        voices[2].push([at + beat, third, 0.85, 47], [at + beat, fifth, 0.85, 40])
+      }
     }
   })
   return { step: slow ? 0.32 : 0.238, length: bars.length * size, voices }

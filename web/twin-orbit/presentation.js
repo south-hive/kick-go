@@ -1,6 +1,6 @@
-import { createStageDirector, options } from './stages.js'
-import { sky } from './space.js?stages=1'
-import { soundtrack } from './music.js?stages=1'
+import { createStageDirector, options, tracks, durationText } from './stages.js?race=1'
+import { sky } from './space.js?race=1'
+import { soundtrack, prepareTrack } from './music.js?race=1'
 
 // Coordinates the three independent presentation channels. Nothing here writes match data.
 export function createPresentation({ preferences, save, getAudio, isAudible, repaint }) {
@@ -11,6 +11,10 @@ export function createPresentation({ preferences, save, getAudio, isAudible, rep
   }
   const director = createStageDirector({
     preferences,
+    initialSky: new URLSearchParams(location.search).get('stage'),
+    preload: (id) => {
+      if (isAudible()) prepareTrack(getAudio(), id)
+    },
     sky,
     blocks: (id) => {
       skin = id
@@ -24,6 +28,10 @@ export function createPresentation({ preferences, save, getAudio, isAudible, rep
       }
     },
   })
+  function songText() {
+    const track = tracks[director.scene.music]
+    return '♫　' + track.title + ' · ' + track.style + ' · ' + durationText(track.seconds)
+  }
   stage.onclick = () => {
     director.next()
     stage.blur()
@@ -64,12 +72,14 @@ export function createPresentation({ preferences, save, getAudio, isAudible, rep
         )
       })
       return (
-        '<p class="song">♫　' +
-        options.music[director.scene.music] +
-        ' · 피아노</p>' +
+        '<p class="song">' +
+        songText() +
+        '</p>' +
         '<details class="themes"><summary>스테이지 설정</summary><div>' +
         rows.join('') +
-        '</div><small>자동으로 두면 스테이지를 따라 바뀝니다.</small></details>'
+        '</div><small>자동은 한 곡마다 전환합니다.　<a style="color:var(--mint)" href="./listen.html?track=' +
+        director.scene.music +
+        '" target="_blank" rel="noopener">다섯 곡 듣기 ↗</a></small></details>'
       )
     },
     bind() {
@@ -77,8 +87,8 @@ export function createPresentation({ preferences, save, getAudio, isAudible, rep
         el.onchange = () => {
           director.set(el.dataset.channel, el.value)
           save(director.preferences)
-          document.querySelector('.song').textContent =
-            '♫　' + options.music[director.scene.music] + ' · 피아노'
+          document.querySelector('.song').textContent = songText()
+          document.querySelector('.themes a').href = './listen.html?track=' + director.scene.music
           repaint()
         }
       }
