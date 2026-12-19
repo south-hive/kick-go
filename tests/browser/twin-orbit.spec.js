@@ -35,12 +35,17 @@ for (const [four,burst] of [[false,false],[true,false],[true,true]]) test('onlin
       await expect(host.locator('#tools')).toHaveText('켜짐');
     }
     if (burst) {
-      await host.locator('#burstMode').click();
+      await host.locator('#mode button').nth(1).click();
       await host.locator('#goal button').nth(1).click();
       await host.locator('#targets button').nth(1).click();
     }
     await host.click('#applyRules');
     await host.locator('#online').click();
+    if (burst) {
+      await expect(host.locator('#roomMode [aria-pressed=true]')).toHaveText('나란히');
+      await host.locator('#roomMode [data-mode=burst]').click();
+      await expect(host.locator('#roomSummary')).toHaveText('테트로미노 · 40줄 선착순 · 도구 켜짐');
+    }
     await host.locator('#createRoom').click();
     const code = await host.locator('#roomCode').innerText();
     expect(code).toMatch(/^[A-F0-9]{6}$/);
@@ -49,6 +54,8 @@ for (const [four,burst] of [[false,false],[true,false],[true,true]]) test('onlin
     expect(url).toBe(host.url() + '#' + code);
     await guest.goto(url);
     await expect(guest.locator('#joinCode')).toHaveValue(code);
+    await expect(guest.locator('#hostSetup')).toBeHidden();
+    await expect(guest.locator('#createRoom')).toBeHidden();
     await guest.locator('#joinRoom').click();
     await both(page => expect(page.locator('#content')).toContainText(four ? '도구 켜짐' : '도구 꺼짐'));
     if (four) await both(page => expect(page.locator('#content')).toContainText('테트로미노 10×20'));
@@ -428,13 +435,15 @@ test('room creation explains a server version mismatch and can retry', async ({ 
   });
   const create = async () => {
     await page.locator('#online').click();
+    await expect(page.locator('#roomMode [aria-pressed=true]')).toHaveText('공방전');
+    await page.click('#roomMode [data-mode=parallel]');
     await page.locator('#createRoom').click();
   };
   await page.goto('/twin-orbit/');
   await create();
   await expect(page.locator('#networkError')).toContainText('10×20');
   oldServer = false;
-  await page.reload();
+  await page.click('#back');
   await create();
   await expect(page.locator('#roomCode')).toHaveText(/^[A-F0-9]{6}$/);
 });

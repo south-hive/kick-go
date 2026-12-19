@@ -1,3 +1,4 @@
+import { showRoomSetup } from '../view/room-setup.js'
 import { serverUrl, playerNames } from './records.js?records=1'
 import { goalFor, ROOM_FLAGS, setForFlags } from '../game/rules.js?burst=1'
 import { Clock, Timeline } from './timeline.js?sync=2'
@@ -16,6 +17,7 @@ export function rooms({
   unlock,
   begin,
   getRules,
+  onRoomCreated,
   timelineVersion,
   onTick,
   onPause,
@@ -174,7 +176,7 @@ export function rooms({
       $('content').lastChild.append(button)
     }
   }
-  function connect(request) {
+  function connect(request, modeIndex) {
     close()
     unlock()
     modal('<h2>서버 연결 중…</h2><p>서버가 쉬고 있으면 첫 연결에 1분 정도 걸릴 수 있습니다.</p>', [
@@ -241,6 +243,7 @@ export function rooms({
           )
             return fail('경기 규칙이 다릅니다. 새로고침해 주세요.')
           if (!valid.test(m.code) || !Number.isInteger(m.seed)) return fail(unavailable)
+          if (!room && request.type === 'create') onRoomCreated(modeIndex)
           room = m
           lobby()
           break
@@ -282,33 +285,11 @@ export function rooms({
     }
   }
   function choose(seed, flags, invite = '') {
-    modal(
-      '<h2>온라인 대전</h2><p>방을 만들면 선택한 경기 설정을 사용합니다. 초대받았다면 방 코드를 입력하세요.</p>' +
-        '<label for="roomNickname">내 닉네임</label><input id="roomNickname" maxlength="16" autocomplete="off" placeholder="이름 입력">' +
-        '<label for="joinCode">방 코드</label><input id="joinCode" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="예시 A3F72B">',
-      [
-        ['취소', menu, 'leave'],
-        ['방 만들기', () => connect({ type: 'create', seed, flags }), 'createRoom'],
-        ['입장', () => connect({ type: 'join', code: $('joinCode').value }), 'joinRoom'],
-      ],
-    )
-    const alias = $('roomNickname')
-    alias.value = records.identity().nickname
-    alias.oninput = () => records.setName(alias.value)
-    const input = $('joinCode')
-    input.value = invite
-    input.oninput = () => {
-      input.value = input.value.toUpperCase().replace(/[^A-F0-9]/g, '')
-      $('joinRoom').disabled = !valid.test(input.value)
-    }
-    input.oninput()
-    input.onkeydown = (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault()
-        $('joinRoom').click()
-      }
-    }
-    if (invite) $('joinRoom').focus()
+    showRoomSetup({
+      modal, menu, flags, invite, valid, records,
+      create: (roomFlags, index) => connect({ type: 'create', seed, flags: roomFlags }, index),
+      join: code => connect({ type: 'join', code }),
+    })
   }
   return {
     choose,

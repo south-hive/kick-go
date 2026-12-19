@@ -1,7 +1,7 @@
-import { createLauncher } from './launcher.js'
+import { createLauncher } from './launcher.js?room=1'
 import { keyGuide } from '../view/key-guide.js'
 import { createRecords, playerNames } from '../online/records.js?records=1'
-import { rooms, invitation } from '../online/online.js?launcher=1'
+import { rooms, invitation } from '../online/online.js?room=1'
 import { Prediction } from '../online/prediction.js'
 import { setupBoards, draw, rememberNotice } from '../view/draw.js?burst=1'
 import { side, resultView, matchView } from '../view/view-model.js?burst=1'
@@ -491,6 +491,7 @@ const net = rooms({
   unlock,
   begin,
   getRules: () => rules,
+  onRoomCreated: index => launcher.roomCreated(index),
   timelineVersion: 1,
   onTick(t, a, b, result, ackA, ackB) {
     if (!live || state[3] + 1 !== t) return false

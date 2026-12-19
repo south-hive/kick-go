@@ -163,3 +163,27 @@
   #keyBar { display:none; }
   #pause kbd { display:none; }
 }
+
+/* Keep the host's rules separate from joining an existing room. */
+#dialog:has(#roomSetup) { width:min(510px,94vw); }
+#roomSetup label, .roomCaption { font-size:14px; color:#ced8f6; margin-bottom:6px; }
+#roomSetup #roomNickname { margin:0 0 16px; }
+#hostSetup { border-bottom:1px solid var(--edge); padding-bottom:20px; margin-bottom:16px; }
+.roomCaption { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 8px; }
+#roomSummary { color:var(--muted); font-size:13px; }
+#roomMode { margin:0; gap:7px; }
+#roomMode button { font-size:15px; height:44px; transition:transform .1s; }
+#roomMode [data-mode="burst"].on { background:#ffcf56; border-color:#fff2a9; color:#281738; }
+#roomTip { margin:8px 0 13px; font-size:14px; line-height:1.5; word-break:keep-all; }
+#roomSetup #createRoom { width:100%; font-size:17px; font-weight:850; background:var(--mint); color:#10213e; }
+#roomSetup #createRoom:hover { background:#96ffe5; }
+.joinLine { display:flex; gap:9px; }
+.joinLine #joinCode { flex:1; font-size:21px; height:46px; }
+.joinLine #joinCode::placeholder { font-family:'Noto Sans KR Variable',sans-serif; }
+.joinLine #joinRoom { width:26%; min-width:78px; }
+#roomSetup + .actions { margin:8px 0 0; }
+#roomSetup + .actions #leave { border-color:transparent; background:none; color:#c5d0f0; font-size:14px; }
+#roomSetup + .actions #leave:hover { background:#1a2346; color:white; }
+@media(max-width:440px) {
+  #roomTip { min-height:3em; }
+}

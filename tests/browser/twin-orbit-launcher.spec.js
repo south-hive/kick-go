@@ -37,3 +37,37 @@ test('advanced options stay tucked away and both local key guides fit below a ra
   await expect(page.locator('#keyBar')).toBeInViewport({ ratio: 1 });
   await expect.poll(() => page.evaluate(() => document.body.scrollHeight)).toBeLessThanOrEqual(700);
 });
+
+test('host can change mode without losing a custom seed or changing settings on cancel', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/twin-orbit/');
+  await page.click('#online');
+  const selected = page.locator('#roomMode [aria-pressed=true]');
+  await expect(selected).toHaveText('공방전');
+  await page.click('#roomMode [data-mode=burst]');
+  await expect(selected).toHaveText('모아치기');
+  await expect(page.locator('#roomTip')).toContainText('역공');
+  await expect(page.locator('#createRoom')).toBeInViewport({ ratio: 1 });
+  await page.click('#leave');
+  await expect(page.locator('#ruleSummary')).toContainText('공방전');
+  await page.click('#openRules');
+  await page.click('#burstMode');
+  await page.click('#advanced summary');
+  await page.fill('#seed', '17');
+  await page.click('#applyRules');
+  await page.click('#online');
+  await expect(selected).toHaveText('모아치기');
+  await page.click('#roomMode [data-mode=parallel]');
+  await page.click('#leave');
+  await expect(page.locator('#ruleSummary')).toContainText('모아치기 · 최종 점수 · 지정 시드');
+  await page.click('#online');
+  await expect(selected).toHaveText('모아치기');
+  await page.click('#roomMode [data-mode=parallel]');
+  await expect(selected).toHaveText('나란히');
+  await page.click('#createRoom');
+  await expect(page.locator('#content')).toContainText('나란히 · 도구 꺼짐 · 시드 17');
+  await page.click('#leave');
+  await expect(page.locator('#ruleSummary')).toHaveText('테트로미노 · 나란히 · 최종 점수');
+  await page.click('#openRules');
+  await expect(page.locator('#mode [aria-pressed=true]')).toHaveText('나란히');
+});

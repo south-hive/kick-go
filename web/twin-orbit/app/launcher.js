@@ -1,19 +1,7 @@
+import { group } from '../view/choice.js'
 import { goalFor, nextSeed, ruleFlags, setForFlags } from '../game/rules.js?burst=1'
 
 const $ = id => document.getElementById(id)
-
-function group(id, initial, select) {
-  const buttons = [...$(id).children]
-  function pick(index) {
-    buttons.forEach((button, i) => {
-      button.classList.toggle('on', i === index)
-      button.setAttribute('aria-pressed', i === index)
-    })
-    select(index)
-  }
-  buttons.forEach((button, i) => button.onclick = () => pick(i))
-  pick(initial)
-}
 
 export function createLauncher(rules, previousSeed, play) {
   let set, level, mode, goal = 0, tools = false
@@ -33,7 +21,7 @@ export function createLauncher(rules, previousSeed, play) {
     $('cpuSummary').textContent = level + '단계 · ' + name
   })
   rules.modes.forEach((m, i) => { $('mode').children[i].textContent = m.label })
-  group('mode', 0, i => {
+  const pickMode = group('mode', 0, i => {
     mode = rules.modes[i]
     $('burstTip').hidden = mode.id !== 'burst'
   })
@@ -71,14 +59,23 @@ export function createLauncher(rules, previousSeed, play) {
   function start(opponent) {
     const value = $('seed').value.trim()
     const seed = value === '' ? nextSeed(previousSeed()) : Number(value) >>> 0
-    $('seed').value = ''
-    summary()
     const online = opponent === 'online'
+    if (!online) {
+      $('seed').value = ''
+      summary()
+    }
     const flags = ruleFlags(set, mode, tools, opponent === 'start', online ? 0 : level, goal)
     const flight = !online && mode.attack ? rules.localFlight << 16 : 0
     play(seed, flags | flight, online)
   }
   for (const id of ['start','local','online']) $(id).onclick = () => start(id)
   for (const id of ['start','local','online','openRules','watch']) $(id).disabled = false
-  return { get manual() { return mode.id === 'burst' } }
+  return {
+    get manual() { return mode.id === 'burst' },
+    roomCreated(index) {
+      $('seed').value = ''
+      pickMode(index)
+      summary()
+    },
+  }
 }
