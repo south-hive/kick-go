@@ -1,5 +1,5 @@
-import { side, score, fieldRows } from './view-model.js?board=4'
-import { paintBlock, skins } from './blocks.js?board=4'
+import { side, score, fieldRows, pressure } from './view-model.js?burst=1'
+import { paintBlock, skins } from './blocks.js?burst=1'
 const u = 32
 let shapes
 export function setupBoards(shape, rules) {
@@ -22,7 +22,7 @@ export function setupBoards(shape, rules) {
     })
   })
   for (const el of document.querySelectorAll('article')) {
-    el.innerHTML = `<div class="stat"><span></span><b></b></div><div class="board"><canvas width="${columns * u}" height="${rows * u}"></canvas></div><div class="info"><div>다음 조각<canvas width="180" height="76"></canvas></div><div class="incoming">예고<b>0</b><canvas width="${columns * 20}" height="76"></canvas></div><div class="readout">레벨<b></b></div><div class="readout">줄 수<b></b></div><div class="caption"></div></div>`
+    el.innerHTML = `<div class="stat"><span></span><strong class="alert" role="status" hidden></strong><b></b></div><div class="board"><canvas width="${columns * u}" height="${rows * u}"></canvas></div><div class="info"><div>다음 조각<canvas width="180" height="76"></canvas></div><div class="incoming">예고<b>0</b><canvas width="${columns * 20}" height="76"></canvas></div><div class="readout">레벨<b></b></div><div class="readout">줄 수<b></b></div><div class="caption"></div></div>`
   }
 }
 const texts = ['공격 발신', '방어 성공', '장애물 도착', '도구 사용', '', '줄 삭제', '탈락', '대기열 초과']
@@ -43,7 +43,7 @@ export function rememberNotice(i, flags, tick) {
         break
       }
 }
-export function draw({ state: s, names, both, clock, waiting, arrivals, rules }, blocks) {
+export function draw({ state: s, names, both, clock, waiting, arrivals, airborne, rules }, blocks) {
   const skin = skins[blocks] ?? skins.arcade
   const { columns, rows: height, first } = rules
   // Colour lane 7 is neutral in old replays and the seventh piece in the new bag.
@@ -65,6 +65,19 @@ export function draw({ state: s, names, both, clock, waiting, arrivals, rules },
     incoming.classList.toggle('active', !!b[45])
     set(incoming.querySelector('b'), b[45])
     const { rows, colors } = fieldRows(b, height)
+    const { level: threat, count } = pressure(b, rules, airborne[i])
+    const alert = el.querySelector('.alert')
+    if (el.dataset.threat !== threat) el.dataset.threat = threat
+    alert.hidden = !threat
+    set(alert, threat ? (threat === 'danger' ? '⚠ 위험 ' : '△ 주의 ') + count + '줄' : '')
+    const full = (1 << columns) - 1
+    const ready = rules.manual ? rows.reduce((n, row) => n + (row === full), 0) : 0
+    const marked = rules.manual ? b.subarray(81, 101).filter(Boolean).length : 0
+    if (!i && rules.manual) {
+      const button = document.getElementById('detonate')
+      button.classList.toggle('loaded', ready > 0)
+      set(button, ready ? '터뜨리기 ' + ready : '터뜨리기')
+    }
     const c = field
     c.fillStyle = skin.border
     c.fillRect(0, 0, field.canvas.width, field.canvas.height)
@@ -77,6 +90,25 @@ export function draw({ state: s, names, both, clock, waiting, arrivals, rules },
           tile(c, x * u, y * u, u, lane ? pieceColor(first + lane - 1) : 7)
         }
       }
+    if (ready) {
+      // Diagonal hatching stays visible with every skin, even without animation.
+      for (let y = 0; y < height; y++) {
+        if (rows[y] !== full) continue
+        c.fillStyle = b[81 + y] ? '#ffbe28bb' : '#bcc9d5bb'
+        c.fillRect(0, y * u + 1, columns * u, u - 2)
+        c.fillStyle = '#39245287'
+        for (let x = 0; x < columns; x++) {
+          c.beginPath()
+          c.moveTo(x*u, y*u + 29)
+          c.lineTo(x*u + 20, y*u + 3)
+          c.lineTo(x*u + 30, y*u + 3)
+          c.lineTo(x*u + 10, y*u + 29)
+          c.fill()
+        }
+        c.fillStyle = '#fff7bc'
+        c.fillRect(0, y*u + 1, columns*u, 3)
+      }
+    }
     if (!b[64] && b[58]) {
       let x = b[46] * u,
         y = b[71] * u
@@ -136,6 +168,11 @@ export function draw({ state: s, names, both, clock, waiting, arrivals, rules },
         }
       }
     const note = notices[i]
+    if (rules.manual && (b[117] || b[118])) {
+      note.msg = [b[118] && b[118] + '줄 방어', b[117] && b[117] + '줄 ' + (b[118] ? '역공' : '공격')].filter(Boolean).join(' · ')
+      note.until = s[3] + 65
+    }
+    const bank = ready ? '모음 ' + ready + '줄 · ' + (marked > 1 ? '공격 ' + (marked - 1) : marked ? '방어 1' : '도구') : ''
     set(
       el.querySelector('.caption'),
       b[64]
@@ -146,11 +183,11 @@ export function draw({ state: s, names, both, clock, waiting, arrivals, rules },
                 (b[58] / rules.tickRate).toFixed(1) +
                 '초' +
                 (b[71] >= height ? ' · 무효' : '')
-              : note.until > s[3]
+              : bank || (note.until > s[3]
                 ? note.msg
                 : b[63]
                   ? '생존 +' + b[63] + '점'
-                  : ''),
+                  : '')),
     )
   }
   const time = Math.floor(clock / rules.tickRate)

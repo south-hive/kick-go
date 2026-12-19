@@ -75,12 +75,13 @@ function attachTwinOrbit(server) {
       if (!set) return p.close(1008, 'ruleset')
       p.roundSeed = m.ruleset === set.id
       p.timeline = m.timeline === 1
+      const burstFlag = rules.modes.find(mode => mode.id === 'burst').flag
+      if (m.type === 'create' && (m.flags & burstFlag) && m.burst !== 1) return p.close(1008, 'burst')
       if (m.version !== rules.version) return p.close(1008, 'version')
       if (
         m.type === 'create' &&
         Number.isInteger(m.flags) &&
-        m.flags >= set.flag &&
-        m.flags <= set.flag + 3 &&
+        [0, 1, 2, 3, burstFlag + 1, burstFlag + 3].includes(m.flags - set.flag) &&
         Number.isInteger(m.seed) &&
         m.seed >>> 0 === m.seed
       ) {
@@ -96,7 +97,8 @@ function attachTwinOrbit(server) {
           send(p, { type: 'unavailable' })
           return p.close()
         }
-        if (target.ruleset !== rules.id && !(Array.isArray(m.sets) && m.sets.includes(target.ruleset))) {
+        if (((target.flags & burstFlag) && m.burst !== 1) ||
+            (target.ruleset !== rules.id && !(Array.isArray(m.sets) && m.sets.includes(target.ruleset)))) {
           send(p, {type: 'unsupported'})
           return p.close()
         }
@@ -111,12 +113,13 @@ function attachTwinOrbit(server) {
       send(p, { type: 'clock', sent: m.sent, server: performance.now() })
       return
     }
+    const keyMask = (r.flags & 256) ? 63 : 31
     if (r.synced && r.phase === 'play') {
       if (m.run !== r.run) return // Stale input after pause or rematch
       if (m.type === 'frames') {
         if (p.frozen || m.first !== p.through + 1 || !Array.isArray(m.keys) ||
             !m.keys.length || m.keys.length > 32 ||
-            m.keys.some(k => !Number.isInteger(k) || k < 0 || k > 31) ||
+            m.keys.some(k => !Number.isInteger(k) || k < 0 || k > keyMask) ||
             p.through + m.keys.length > r.tick + r.flight - rules.network.guardTicks)
           return p.close(1008, 'invalid timeline')
         p.frames.push(...m.keys)
@@ -135,7 +138,7 @@ function attachTwinOrbit(server) {
         Number.isInteger(m.held) &&
         (m.held & 11) === m.held &&
         Number.isInteger(m.hit) &&
-        (m.hit & 31) === m.hit
+        (m.hit & keyMask) === m.hit
       ) {
         if (Number.isSafeInteger(m.seq) && m.seq > p.seq) p.seq = m.seq
         p.held = m.held
@@ -159,7 +162,7 @@ function attachTwinOrbit(server) {
         r.synced = r.players.every(x => x.timeline)
         // Freeze the travel time for the entire replay, including resumes.
         r.flight = r.synced ? Math.min(rules.network.maxTravel, Math.max(rules.network.minTravel, Math.ceil(rtt * 0.09) + 24)) : 0
-        r.flags = (r.flags & 255) | (r.flight << 16)
+        r.flags = (r.flags & 0xffff) | (r.flight << 16)
         r.game = new WebAssembly.Instance(engine).exports
         r.game.start(r.seed, r.flags, 0)
         r.tick = 0

@@ -3,13 +3,19 @@ const soloDefaults = [...arrows, 'Space']
 const duoDefaults = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', ...arrows, 'Enter']
 export function keyProfiles(get, save) {
   function keyProfile(id, defaults, fallback = defaults) {
+    // Append release bindings without moving or shadowing an existing key.
+    const extra = id === 'keys' ? ['KeyF', 'ShiftRight'] : ['KeyF']
+    const all = [...defaults, ...extra]
     const saved = get(id, fallback)
-    const valid =
-      Array.isArray(saved) &&
-      saved.length === defaults.length &&
-      new Set(saved).size === defaults.length &&
-      saved.every((k) => typeof k === 'string' && /^[a-zA-Z0-9]+$/.test(k))
-    return { id, defaults, keys: valid ? saved.slice() : defaults.slice() }
+    const valid = Array.isArray(saved) && [defaults.length, all.length].includes(saved.length) &&
+      new Set(saved).size === saved.length &&
+      saved.every(k => typeof k === 'string' && /^[a-zA-Z0-9]+$/.test(k))
+    const keys = valid ? saved.slice() : defaults.slice()
+    if (keys.length === defaults.length) {
+      const spares = Array.from('FGHJKLVBMNYU', letter => 'Key' + letter)
+      for (const key of extra) keys.push([key, ...spares].find(k => !keys.includes(k)))
+    }
+    return { id, defaults: all, keys }
   }
   // Preserve the old 1P bindings if the player had customized them before profiles existed.
   const duo = keyProfile('keys', duoDefaults)
@@ -22,6 +28,8 @@ export function keyProfiles(get, save) {
 export const keyName = (k) =>
   k
     .replace('Key', '')
+    .replace('ShiftRight', '우 Shift')
+    .replace('ShiftLeft', '좌 Shift')
     .replace('ArrowLeft', '←')
     .replace('ArrowRight', '→')
     .replace('ArrowUp', '↑')

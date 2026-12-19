@@ -1,10 +1,11 @@
-import { keyName } from './input.js'
+import { keyName } from './input.js?burst=1'
 import { unlock, sound } from './audio.js'
 const $ = (id) => document.getElementById(id)
 
 // Browser bindings and settings have no access to the game state or WebSocket.
 export function connectControls({
   profile,
+  manual,
   save,
   updateHint,
   modal,
@@ -22,14 +23,15 @@ export function connectControls({
     const { keys } = profile()
     const describe = (offset) => {
       const [left, right, up, down, drop] = keys.slice(offset, offset + 5).map(keyName)
-      return `${left} ${right} 이동 · ${up} 회전 · ${down} 빠른 낙하 · ${drop} 즉시 낙하`
+      const trigger = keyName(keys[keys.length === 6 ? 5 : (offset ? 11 : 10)])
+      return `${left} ${right} 이동 · ${up} 회전 · ${down} 빠른 낙하 · ${drop} 즉시 낙하` + (manual() ? ` · ${trigger} 터뜨리기` : '')
     }
-    return keys.length === 5 ? describe(0) : '1P ' + describe(0) + '　2P ' + describe(5)
+    return keys.length === 6 ? describe(0) : '1P ' + describe(0) + '　2P ' + describe(5)
   }
   function settings() {
     bind = -1
     const layout = profile()
-    const both = layout.keys.length === 10
+    const both = layout.keys.length === 12
     const keyButton = (i, prefix) => `<button data-bind="${i}">${prefix}${keyName(layout.keys[i])}</button>`
     modal(
       `<h2>조작 및 소리</h2><p><em>${both ? '2인 대전' : isOnline() ? '온라인 대전' : '컴퓨터 대전'}</em> · 바꿀 키를 선택하고 새 키를 누르세요. Esc는 일시정지입니다.</p>` +
@@ -39,6 +41,7 @@ export function connectControls({
               `<div class="keys">${both ? keyButton(i, '1P ') : ''}${label}${both ? keyButton(i + 5, '2P ') : keyButton(i, '')}</div>`,
           )
           .join('') +
+        (manual() ? `<div class="keys">${both ? keyButton(10, '1P ') : ''}터뜨리기${both ? keyButton(11, '2P ') : keyButton(5, '')}</div>` : '') +
         presentation.settings() +
         '<div class="actions"><button id="music">음악 ' +
         (preferences.music ? '켜짐' : '꺼짐') +
@@ -112,7 +115,10 @@ export function connectControls({
     const n = profile().keys.indexOf(e.code)
     if (n >= 0) {
       e.preventDefault()
-      if (!e.repeat) press(e.code, Math.floor(n / 5), 1 << n % 5)
+      if (e.repeat) return
+      const base = profile().keys.length === 6 ? 5 : 10
+      if (n < base) press(e.code, Math.floor(n / 5), 1 << n % 5)
+      else if (manual()) press(e.code, n - base, 32)
     }
   })
   $('dialog').oncancel = (e) => e.preventDefault()

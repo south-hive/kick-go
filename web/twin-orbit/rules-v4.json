@@ -21,8 +21,10 @@
   ],
   "modes": [
     { "id": "battle", "label": "공방전", "attack": true },
-    { "id": "parallel", "label": "나란히", "attack": false }
+    { "id": "parallel", "label": "나란히", "attack": false },
+    { "id": "burst", "label": "모아치기", "attack": true, "flag": 256 }
   ],
+  "burst": { "key": 32, "capacity": 20, "warn": 3, "danger": 6 },
   "tickRate": 60,
   "levelLines": 24,
   "initialFall": 38,

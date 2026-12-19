@@ -1,4 +1,4 @@
-import { setForFlags } from './rules.js?board=4'
+import { setForFlags } from './rules.js?burst=1'
 import { Clock, Timeline } from './timeline.js?stages=1'
 const $ = (id) => document.getElementById(id)
 const valid = /^[0-9A-F]{6}$/
@@ -128,7 +128,7 @@ export function rooms({
         '×' +
         set.rows +
         ' · ' +
-        (flags & 1 ? '공방전' : '나란히') +
+        (flags & 256 ? '모아치기' : flags & 1 ? '공방전' : '나란히') +
         ' · 도구 ' +
         (flags & 2 ? '켜짐' : '꺼짐') +
         ' · 시드 ' +
@@ -162,7 +162,9 @@ export function rooms({
     const url = new URL('/ws/twin-orbit', window.KICK_GO_SERVER || location.origin)
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
     const unavailable = '대전 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'
-    const handshakeError = '서버에서 방 정보를 받지 못했습니다. 두 기기에서 새로고침해 주세요. 계속되면 서버의 10×20 규칙 지원 여부를 확인해 주세요.'
+    const handshakeError = request.flags & 256
+      ? '모아치기 방을 열지 못했습니다. 서버가 모아치기를 지원하는지 확인해 주세요.'
+      : '서버에서 방 정보를 받지 못했습니다. 두 기기에서 새로고침해 주세요. 계속되면 서버의 10×20 규칙 지원 여부를 확인해 주세요.'
     let ws, opened = false
     try {
       ws = socket = new WebSocket(url)
@@ -181,6 +183,7 @@ export function rooms({
         ruleset: setForFlags(request.flags ?? 0).id,
         sets: getRules().sets.map((s) => s.id),
         timeline: timelineVersion,
+        burst: 1,
       })
     }
     ws.onclose = (event) => {
@@ -201,7 +204,7 @@ export function rooms({
       }
       switch (m.type) {
         case 'unsupported':
-          return fail('이 방의 조각 규칙을 지원하지 않습니다. 새로고침해 주세요.')
+          return fail('이 방의 경기 방식을 지원하지 않습니다. 새로고침해 주세요.')
         case 'unavailable':
           return fail('없는 방이거나 이미 두 명이 참가한 방입니다.')
         case 'left':
@@ -209,7 +212,7 @@ export function rooms({
         case 'room':
           if (
             m.ruleset !== setForFlags(m.flags).id ||
-            (request.type === 'create' && (m.flags & 64) !== (request.flags & 64))
+            (request.type === 'create' && (m.flags & 323) !== (request.flags & 323))
           )
             return fail('경기 규칙이 다릅니다. 새로고침해 주세요.')
           if (!valid.test(m.code) || !Number.isInteger(m.seed)) return fail(unavailable)

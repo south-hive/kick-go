@@ -12,6 +12,14 @@ export function fieldRows(board, height) {
   }
   return { rows, colors }
 }
+// Confirmed flight counts are supplied by the engine after interceptions.
+export function pressure(b, rules, airborne = 0) {
+  const flight = rules.manual ? b[119] : airborne
+  const count = b[64] ? 0 : b[45] + flight
+  const { warn, danger } = rules.burst
+  const level = count >= danger ? 'danger' : count >= warn ? 'warn' : ''
+  return { count, level }
+}
 export function score(b) {
   return BigInt(b[61]) + (BigInt(b[62]) << 32n)
 }
@@ -78,15 +86,25 @@ export function matchView({
       local.set(future.subarray(0, 38))
       if (future.length > 72) local.set(future.subarray(72, 80), 72)
       if (synced) local.set(future.subarray(45, 52), 45)
+      if (rules.manual) {
+        local.set(future.subarray(81, 117), 81)
+        local.set(future.subarray(119, 121), 119)
+      }
       for (const j of [46, 47, 58, 71]) local[j] = future[j]
     }
   }
+  const airborne = [0, 0]
   const arrivals = [0, 1].map((i) => {
+    if (rules.manual) {
+      const b = side(view, i)
+      return b[119] ? '접근 ' + b[119] + '줄 · ' + (b[120] / rules.tickRate).toFixed(1) + '초' : ''
+    }
     const queue = deliveries[i ^ (seat ?? 0)]
     const index = queue.findIndex((t) => t > clock)
     if (index < 0) return ''
+    airborne[i] = queue.length - index
     const seconds = ((queue[index] - clock) / rules.tickRate).toFixed(1)
     return '접근 ' + (queue.length - index) + '줄 · ' + seconds + '초'
   })
-  return { state: view, names: seat ? [names[1], names[0]] : names, both, clock, waiting, arrivals, rules }
+  return { state: view, names: seat ? [names[1], names[0]] : names, both, clock, waiting, arrivals, airborne, rules }
 }

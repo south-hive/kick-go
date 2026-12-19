@@ -14,7 +14,7 @@ test('arcade launches Twin Orbit and opens the online room from the lounge', asy
   await expect(page.locator('#createRoom')).toBeVisible();
 });
 
-for (const four of [false, true]) test('online invite, shared pause and matching Twin Orbit replays · '+(four ? '7 pieces' : '6 pieces'), async ({ browser }) => {
+for (const [four,burst] of [[false,false],[true,false],[true,true]]) test('online invite, shared pause and matching Twin Orbit replays · '+(burst ? 'burst' : four ? '7 pieces' : '6 pieces'), async ({ browser }) => {
   const host = await browser.newPage({ viewport: { width: 1200, height: 760 } });
   const guest = await browser.newPage({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
   const players = [host, guest];
@@ -32,6 +32,7 @@ for (const four of [false, true]) test('online invite, shared pause and matching
       await host.locator('#tools').click();
       await expect(host.locator('#tools')).toHaveText('켜짐');
     }
+    if (burst) await host.locator('#burstMode').click();
     await host.locator('#online').click();
     await host.locator('#start').click();
     await host.locator('#createRoom').click();
@@ -45,12 +46,19 @@ for (const four of [false, true]) test('online invite, shared pause and matching
     await guest.locator('#joinRoom').click();
     await both(page => expect(page.locator('#content')).toContainText(four ? '도구 켜짐' : '도구 꺼짐'));
     if (four) await both(page => expect(page.locator('#content')).toContainText('테트로미노 10×20'));
+    if (burst) await both(page => expect(page.locator('#content')).toContainText('모아치기'));
     await both(page => page.locator('#ready').click());
     await both(page => expect(page.locator('#game')).toBeVisible());
     await guest.locator('#stageName').tap();
     await expect(guest.locator('#stageName')).toContainText('오로라');
     await expect(host.locator('#stageName')).toContainText('노을');
     await both(page => expect(page.locator('dialog')).toBeHidden());
+    if (burst) {
+      await expect(guest.locator('#detonate')).toBeVisible();
+      await expect(host.locator('#hint')).toContainText('F 터뜨리기');
+      await host.keyboard.press('KeyF');
+      await guest.locator('#detonate').tap();
+    }
     await host.keyboard.press('ArrowLeft');
     await guest.locator('#touch button:last-child').tap();
     await host.keyboard.press('Escape');
@@ -73,9 +81,15 @@ for (const four of [false, true]) test('online invite, shared pause and matching
     expect(a.ruleset).toBe(four ? 'tetromino-v1' : 'orbit-v4');
     expect(a.flags & 64).toBe(four ? 64 : 0);
     expect(a.flags & 2).toBe(four ? 2 : 0);
+    expect(a.flags & 256).toBe(burst ? 256 : 0);
+    if (burst) {
+      expect(a.inputs.some(k => k & 32)).toBe(true);
+      expect(a.inputs.some(k => k & (32 << 8))).toBe(true);
+    }
     expect(a).not.toHaveProperty('theme');
     await both(page => page.locator('#rematch').click());
     await both(page => expect(page.locator('dialog')).toBeHidden());
+    if (burst) await both(page => expect(page.locator('#modeName')).toContainText('모아치기'));
     const seeds = await both(page => page.locator('#seedName').textContent());
     expect(seeds[0]).toBe(seeds[1]);
     expect(seeds[0]).not.toBe('시드 ' + a.seed);
@@ -152,7 +166,7 @@ test('prediction uses the live rules without changing the recording or authorita
   await page.goto('/twin-orbit/');
   await expect(page.locator('#start')).toBeEnabled();
   const result = await page.evaluate(async () => {
-    const {Orbit} = await import('/twin-orbit/engine.js?board=4.1');
+    const {Orbit} = await import('/twin-orbit/engine.js?burst=1');
     const {Prediction} = await import('/twin-orbit/prediction.js');
     const before = new Orbit(2026, 27, false);
     const state = before.state().join();
@@ -263,7 +277,7 @@ test('stage adapters and effect subscribers cannot alter the deterministic match
   await page.goto('/twin-orbit/');
   await expect(page.locator('#start')).toBeEnabled();
   const result = await page.evaluate(async () => {
-    const {Orbit} = await import('/twin-orbit/engine.js?board=4.1');
+    const {Orbit} = await import('/twin-orbit/engine.js?burst=1');
     const {createMatch} = await import('/twin-orbit/match-engine.js');
     const {createStageDirector} = await import('/twin-orbit/stages.js');
     const {nextSeed} = await import('/twin-orbit/rules.js');
@@ -306,7 +320,7 @@ test('tetromino bag, four orientations, replay and switching piece sets on a fix
   await page.reload();
   await expect(page.locator('[data-set="tetromino-v1"]')).toHaveAttribute('aria-pressed','true');
   const data = await page.evaluate(async () => {
-    const { Orbit, shape } = await import('/twin-orbit/engine.js?board=4.1');
+    const { Orbit, shape } = await import('/twin-orbit/engine.js?burst=1');
     const game = new Orbit(17, 95, false);
     const ids = [];
     const mask = [];
@@ -383,4 +397,36 @@ test('room creation explains a server version mismatch and can retry', async ({ 
   await page.reload();
   await create();
   await expect(page.locator('#roomCode')).toHaveText(/^[A-F0-9]{6}$/);
+});
+
+test('burst pressure drops from danger to warning to clear, with independent local keys', async ({page}) => {
+  await page.goto('/twin-orbit/');
+  await page.locator('#opponent button:nth-child(2)').click();
+  await page.locator('#burstMode').click();
+  await page.locator('#start').click();
+  await expect(page.locator('#hint')).toContainText('우 Shift 터뜨리기');
+  const levels = await page.evaluate(async () => {
+    const { pressure } = await import('/twin-orbit/view-model.js?burst=1');
+    const { rulesFor } = await import('/twin-orbit/rules.js?burst=1');
+    const rules = rulesFor({flags: 281, version: 4});
+    const b = new Uint32Array(121);
+    b[45] = 2;
+    return [17,4,3,1,0].map(n => {b[119] = n; return pressure(b, rules).level});
+  });
+  expect(levels).toEqual(['danger','danger','warn','warn','']);
+  await page.keyboard.press('KeyF');
+  await page.keyboard.press('ShiftRight');
+  await expect.poll(async () => {
+    if (await page.locator('#rematch').count()) return true;
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Enter');
+    return false;
+  }, {intervals:[80],timeout:8000}).toBe(true);
+  const tape = await page.evaluate(() => JSON.parse(localStorage.getItem('orbit.tape')));
+  expect(tape.flags & 256).toBe(256);
+  expect(tape.inputs.some(k => k & 32)).toBe(true);
+  expect(tape.inputs.some(k => k & 8192)).toBe(true);
+  const result = await page.locator('table').textContent();
+  await page.locator('#replay').click();
+  await expect(page.locator('table')).toHaveText(result);
 });

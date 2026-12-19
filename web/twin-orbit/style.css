@@ -1076,3 +1076,50 @@ article {
   #levels { gap:1px; }
   #pieceSet i { width:5px; height:5px; }
 }
+
+/* Banked rows and incoming pressure. Warnings stay outside the playfield. */
+#mode button { padding-inline: 2px; font-size: clamp(12px, 2vw, 15px); white-space: nowrap; }
+#burstMode.on, #detonate.loaded { background: #ffcf56; border-color: #fff2a9; color: #281738; }
+#burstTip { color: #ffe197; text-align: center; margin: 8px 0 0; font-size: 13px; line-height: 1.45; }
+#touch #detonate { font-size: 13px; flex: 1.6; border-color: #ffcd62; line-height: 1.15; }
+#touch #detonate:not(.loaded) { color: #ffe294; }
+article[data-threat="warn"] { --alarm: #ffaf48; }
+article[data-threat="danger"] { --alarm: #ff526c; }
+article[data-threat="warn"] .board, article[data-threat="danger"] .board {
+  box-shadow: 0 0 0 3px var(--alarm), 0 0 24px color-mix(in srgb, var(--alarm), transparent 42%);
+}
+.stat .alert {
+  padding: 3px 7px; color: #140f25; background: var(--alarm); font-size: 14px; font-weight: 900;
+  white-space: nowrap; border-radius: 5px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  article[data-threat="danger"] .alert { animation: alarm-glow 1s ease-in-out infinite alternate; }
+  @keyframes alarm-glow { to { box-shadow: 0 0 12px #ff526c; background: #ff91a3; } }
+}
+@media (max-width: 700px), (max-height:550px) {
+  #mode button { font-size: 12px; }
+  .stat:has(.alert:not([hidden])) span { display: none; }
+  .stat .alert { font-size: 11px; padding: 2px 3px; }
+  #burstTip { margin: 1px 0; font-size: 11px; }
+  #game.manual #matchbar::after { display: none; }
+  #game.manual #touch button:last-child { font-size: 12px; }
+  #game.manual #touch { gap: 3px; }
+  #game.manual #p1 .caption { overflow-wrap: anywhere; }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  #game.manual #touch button:last-child { grid-column: auto; }
+  #game.manual #touch #detonate { font-size: 12px; }
+}
+@media (max-height: 610px) {
+  #menu:has(#burstMode.on) .logo { display: none; }
+}
+#burstMode, #detonate { transition: transform .1s; }
+@media (max-height:550px) and (orientation:landscape) {
+  #menu:has(#burstMode.on) .setup { padding: 6px 14px 2px; }
+  #menu:has(#burstMode.on) .under { margin-top: 0; }
+  #menu:has(#burstMode.on) #pieceSet { height: 44px; margin-bottom: 0; }
+  #game.manual #touch #detonate { word-break: keep-all; }
+}
+@media (max-width:349px) and (orientation:portrait) {
+  #game.manual { padding-block: 2px; }
+}

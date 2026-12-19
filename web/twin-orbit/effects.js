@@ -45,12 +45,12 @@ export function attachEffects(on, { seat, clock, rate, names, play, showSurvivor
         ' 경기 계속' +
         (bonus ? ' · 생존 보너스 +' + bonus + '점' : '')
   })
-  on('attack', ({ player, holes, delay, tick, due }) => {
+  on('attack', ({ player, holes, count = 1, delay, tick, due }) => {
     if (delay) deliveries[1 - player].push(due)
     const left = due - (clock() ?? tick)
     until = tick + 45
     const from = player ^ seat
-    $('transfer').textContent = from ? '◀◀' : '▶▶'
+    $('transfer').textContent = (from ? '◀' : '▶') + (count > 1 ? ' ×' + count : '')
     transfer(from, holes, delay ? (Math.max(1, left) * 1000) / rate : 650, columns)
   })
   return (time) => {
