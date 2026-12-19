@@ -1,0 +1,115 @@
+:root {
+  color-scheme: dark;
+  --ink: #151c1d;
+  --paper: #f0e9dc;
+  --muted: #a8b1a9;
+  --gold: #d7b878;
+  --line: #ffffff16;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Noto Sans KR',
+    sans-serif;
+  background: var(--ink);
+  color: var(--paper);
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100svh;
+  background: radial-gradient(ellipse at 70% 0, #33424050, transparent 60%), #151c1d;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button,
+input {
+  font: inherit;
+}
+button,
+a,
+input {
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+canvas:focus-visible {
+  outline: 2px solid #e8c789;
+  outline-offset: 5px;
+}
+[hidden] {
+  display: none !important;
+}
+.overline {
+  font-size: 10px;
+  letter-spacing: 2.4px;
+  color: var(--gold);
+  font-weight: 600;
+}
+.wordmark {
+  font-family: serif;
+  font-size: 19px;
+  letter-spacing: 0.4px;
+}
+.brand-mark {
+  color: var(--gold);
+  font-size: 25px;
+  margin-right: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}
+.release-version {
+  font:
+    11px/1.6 system-ui,
+    sans-serif;
+  text-align: center;
+  color: #a8b7ac;
+  letter-spacing: 0.3px;
+  margin: 16px 0 4px;
+  overflow-wrap: anywhere;
+}
+.gold-button,
+.outline-button {
+  border-radius: 6px;
+  padding: 13px 15px;
+  font-size: 12px;
+  min-height: 44px;
+}
+.gold-button {
+  border: 1px solid #e5c789;
+  background: var(--gold);
+  color: #1e2e29;
+  font-weight: 600;
+}
+.outline-button {
+  border: 1px solid #8f9f8155;
+  background: #26362f55;
+  color: #d8dfca;
+}
+.gold-button:active:not(:disabled) {
+  background: #ead197;
+}
+.outline-button.active,
+.outline-button:active:not(:disabled) {
+  background: #476353;
+  color: #fff0c7;
+  border-color: #c7cf9a;
+}

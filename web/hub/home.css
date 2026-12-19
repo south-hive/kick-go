@@ -1,0 +1,395 @@
+.hub {
+  max-width: 1060px;
+  margin: auto;
+  padding: 30px 30px 24px;
+}
+.hub-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 26px;
+  border-bottom: 1px solid var(--line);
+}
+.edition {
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: #87998e;
+}
+.hub-intro {
+  padding: 52px 0 32px;
+}
+.hub-intro h1 {
+  font-family: serif;
+  font-size: clamp(34px, 5vw, 48px);
+  font-weight: 500;
+  letter-spacing: -1.8px;
+  line-height: 1.35;
+  margin: 16px 0;
+}
+.hub-intro p {
+  font-size: 13px;
+  line-height: 1.9;
+  color: #b0b8ae;
+}
+.game-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.game-card {
+  border: 1px solid #c7b69330;
+  border-radius: 13px;
+  overflow: hidden;
+  background: #202928;
+  transition:
+    transform 0.2s,
+    border-color 0.2s;
+  box-shadow: 0 18px 40px #0002;
+}
+.game-card:hover {
+  transform: translateY(-5px);
+  border-color: #ddbb7377;
+}
+.card-picture {
+  height: 240px;
+  position: relative;
+  overflow: hidden;
+}
+.flight-picture {
+  background:
+    linear-gradient(0deg, #18242055, transparent),
+    url('../flight/assets/pywel-panorama.png') 28% 40% / auto 100%;
+}
+.card-number {
+  position: absolute;
+  left: 22px;
+  top: 21px;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: #f9f3d9;
+  text-shadow: 0 1px 5px #0008;
+}
+.card-badge {
+  position: absolute;
+  right: 20px;
+  top: 18px;
+  font-size: 8px;
+  letter-spacing: 1px;
+  background: #f5dfac;
+  color: #3e3a2c;
+  padding: 6px 9px;
+  border-radius: 20px;
+}
+.card-raven {
+  position: absolute;
+  width: 145px;
+  left: 43%;
+  top: 25%;
+  filter: drop-shadow(0 8px 5px #0003);
+  transform: rotate(-12deg);
+}
+.board-picture {
+  background: radial-gradient(ellipse at center, #476050, #273b31);
+  display: grid;
+  place-items: center;
+}
+.mini-board {
+  position: relative;
+  width: 185px;
+  height: 185px;
+  transform: rotate(-14deg);
+  border: 12px solid #c3985f;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 19px, #805f3977 19px 20px),
+    repeating-linear-gradient(90deg, transparent 0 19px, #805f3977 19px 20px),
+    linear-gradient(110deg, #bc8f54, #e0bd83);
+  box-shadow:
+    10px 18px 0 #12241b44,
+    4px 8px 18px #0005;
+}
+.mini-stone {
+  position: absolute;
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  box-shadow: 2px 4px 5px #0006;
+}
+.mini-stone.dark {
+  background: radial-gradient(circle at 35% 25%, #596366, #111819 70%);
+}
+.mini-stone.light {
+  background: radial-gradient(circle at 35% 25%, #fffdf2, #bec5b9 80%);
+}
+.s1 {
+  left: 27px;
+  top: 93px;
+}
+.s2 {
+  left: 64px;
+  top: 112px;
+}
+.s3 {
+  left: 103px;
+  top: 25px;
+}
+.s4 {
+  left: 72px;
+  top: 43px;
+}
+.shot-line {
+  position: absolute;
+  left: 55px;
+  top: 65px;
+  font-size: 36px;
+  color: #fff0c2;
+}
+.card-copy {
+  padding: 24px 26px 0;
+}
+.card-copy h2 {
+  font-family: serif;
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -0.8px;
+  margin: 10px 0 12px;
+  display: flex;
+  justify-content: space-between;
+}
+.card-copy h2 > span {
+  color: var(--gold);
+  font-size: 20px;
+}
+.card-copy p {
+  font-size: 12px;
+  line-height: 1.9;
+  color: var(--muted);
+}
+.card-tags {
+  display: flex;
+  gap: 7px;
+  margin: 20px 0;
+}
+.card-tags span {
+  font-size: 10px;
+  color: #c6cfc1;
+  border: 1px solid #87947d40;
+  border-radius: 4px;
+  padding: 5px 8px;
+}
+.card-action {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 18px 0;
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 500;
+}
+.hub-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  margin-top: 32px;
+  font-size: 10px;
+  color: #859187;
+}
+.hub-footer > span:last-child {
+  font-size: 8px;
+  letter-spacing: 1.6px;
+}
+@media (max-width: 800px) {
+  .hub {
+    padding: 24px;
+  }
+  .card-copy {
+    padding: 20px 20px 0;
+  }
+  .card-picture {
+    height: 200px;
+  }
+  .card-copy h2 {
+    font-size: 23px;
+  }
+  .card-raven {
+    width: 110px;
+  }
+  .game-choices {
+    gap: 17px;
+  }
+}
+@media (max-width: 540px) {
+  .hub {
+    padding: 22px 20px;
+  }
+  .hub-top {
+    padding-bottom: 20px;
+  }
+  .edition {
+    font-size: 7px;
+    letter-spacing: 1px;
+  }
+  .hub-intro {
+    padding: 32px 0 20px;
+  }
+  .hub-intro h1 {
+    font-size: 34px;
+  }
+  .hub-intro .overline {
+    font-size: 8px;
+    letter-spacing: 1.6px;
+  }
+  .game-choices {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .card-picture {
+    height: 180px;
+  }
+  .mini-board {
+    width: 155px;
+    height: 155px;
+  }
+  .mini-stone {
+    width: 26px;
+    height: 26px;
+  }
+  .s2 {
+    top: 99px;
+  }
+  .s3 {
+    left: 97px;
+    top: 20px;
+  }
+  .hub-footer {
+    flex-direction: column;
+    font-size: 9px;
+    margin-top: 24px;
+  }
+}
+@media (max-width: 540px) {
+  .hub-intro {
+    padding: 24px 0 18px;
+  }
+  .hub-intro h1 {
+    font-size: 30px;
+    margin: 12px 0;
+  }
+  .game-choices {
+    gap: 14px;
+  }
+  .game-card {
+    display: grid;
+    grid-template-columns: 100px minmax(0, 1fr);
+  }
+  .card-picture {
+    height: 100%;
+    min-height: 212px;
+  }
+  .card-copy {
+    padding: 16px 14px 0;
+  }
+  .card-copy .overline {
+    font-size: 6.5px;
+    letter-spacing: 1px;
+  }
+  .card-copy h2 {
+    font-size: 20px;
+    margin: 10px 0;
+  }
+  .card-copy p {
+    font-size: 10px;
+  }
+  .card-tags {
+    gap: 4px;
+    flex-wrap: wrap;
+    margin: 12px 0;
+  }
+  .card-tags span {
+    font-size: 8px;
+    padding: 4px 5px;
+  }
+  .card-action {
+    padding: 13px 0;
+    font-size: 10px;
+  }
+  .card-number {
+    left: 10px;
+    top: 14px;
+    font-size: 6px;
+    letter-spacing: 0.5px;
+  }
+  .card-badge {
+    display: none;
+  }
+  .card-raven {
+    width: 78px;
+    right: 8px;
+  }
+  .mini-board {
+    transform: rotate(-14deg) scale(0.85);
+  }
+  .hub-footer {
+    margin-top: 18px;
+  }
+}
+.orbit-card {
+  grid-column: 1/-1;
+}
+.orbit-picture {
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(1.4px 1.4px at 30% 70%, #faf5cd, transparent) 0 0/43px 51px,
+    radial-gradient(2px 2px at 70% 15%, #93fee6, transparent) 0 0/73px 81px,
+    radial-gradient(ellipse at bottom, #364683, #101635 76%);
+}
+.orbit-picture::before {
+  content: '';
+  position: absolute;
+  width: 77%;
+  max-width: 312px;
+  height: 36%;
+  border: 2px solid #8affda;
+  border-radius: 50%;
+  transform: rotate(-18deg);
+  box-shadow: 0 0 16px #6efaed52;
+}
+.orbit-picture img {
+  width: clamp(68px, 45%, 128px);
+  z-index: 1;
+  transform: rotate(8deg);
+}
+@media (min-width: 541px) {
+  .orbit-card {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .orbit-picture {
+    height: 100%;
+    min-height: 240px;
+  }
+}
+.robot-picture {
+  background:
+    repeating-linear-gradient(0deg, transparent 0 24px, #82d6c210 24px 25px),
+    repeating-linear-gradient(90deg, transparent 0 24px, #82d6c210 24px 25px), #163441;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.robot-picture svg {
+  width: 140px;
+  max-width: 85%;
+}
+.naval-picture {
+  background:
+    repeating-linear-gradient(0deg, transparent 0 24px, #acd9e512 24px 25px),
+    repeating-linear-gradient(90deg, transparent 0 24px, #acd9e512 24px 25px), #18394e;
+  display: grid;
+  place-items: center;
+}
+.naval-picture svg {
+  width: 150px;
+  max-width: 90%;
+}

@@ -10,7 +10,7 @@ test('arcade launches Twin Orbit and opens the online room from the lounge', asy
   await page.locator('#back').click();
   await page.locator('a.mark').click();
   await page.locator('#choose-online').click();
-  await page.locator('a[href^="twin-orbit/"]').click();
+  await page.locator('a[href^="../twin-orbit/"]').click();
   await expect(page.locator('#createRoom')).toBeVisible();
 });
 
@@ -125,7 +125,6 @@ test('both seats respond before any server echo and converge on pause', async ({
           set onmessage(fn) {
             this.addEventListener('message', e => {
               const data = JSON.parse(e.data);
-              if (data.type === 'start') window.stalled = true;
               if (window.stalled && Array.isArray(data)) {
                 window.backlog.push(() => fn(e));
               } else fn(e);
@@ -140,9 +139,11 @@ test('both seats respond before any server echo and converge on pause', async ({
     await b.locator('#joinRoom').click();
     await both(p => p.locator('#ready').click());
     await both(p => expect(p.locator('#game')).toBeVisible());
+    // Exclude launch and page setup from the simulated latency. Stop
+    // acknowledgements just before the commands whose prediction we check.
+    await both(p => p.evaluate(() => { window.stalled = true; }));
     const start = await board(a, 0);
-    await a.keyboard.down('ArrowLeft');
-    await b.locator('#touch button:last-child').tap();
+    await Promise.all([a.keyboard.down('ArrowLeft'), b.locator('#touch button:last-child').tap()]);
     await both(async p => {
       await expect.poll(() => board(p, 0)).not.toBe(start);
       expect(await board(p, 1)).toBe(start);
@@ -168,8 +169,8 @@ test('prediction uses the live rules without changing the recording or authorita
   await page.goto('/twin-orbit/');
   await expect(page.locator('#start')).toBeEnabled();
   const result = await page.evaluate(async () => {
-    const {Orbit} = await import('/twin-orbit/engine.js?burst=1');
-    const {Prediction} = await import('/twin-orbit/prediction.js');
+    const {Orbit} = await import('/twin-orbit/engine/engine.js?burst=1');
+    const {Prediction} = await import('/twin-orbit/online/prediction.js');
     const before = new Orbit(2026, 27, false);
     const state = before.state().join();
     for (const seat of [0, 1]) {
@@ -201,7 +202,7 @@ test('prediction uses the live rules without changing the recording or authorita
 test('different clocks seal the same tick and stall before an unknown attack', async ({ page }) => {
   await page.goto('/twin-orbit/');
   const timelines = await page.evaluate(async () => {
-    const {Clock, Timeline} = await import('/twin-orbit/timeline.js');
+    const {Clock, Timeline} = await import('/twin-orbit/online/timeline.js');
     return [100, 100000].map((origin, i) => {
       const clock = new Clock();
       const sent = [];
@@ -218,13 +219,24 @@ test('different clocks seal the same tick and stall before an unknown attack', a
         if (!line.confirm(101 + n, inputs[n])) throw Error('invalid local history');
       }
       line.advance(start + 3000);
-      return { sealed, confirmed: line.confirmed, local: line.local, frozen: line.frozen,
-        stop: sent.slice(-3).map(m => m.type), finalBatch: [sent.at(-2).first, sent.at(-2).keys.length] };
+      const batch = sent.at(-1);
+      const blocked = { confirmed: line.confirmed, local: line.local, frozen: line.frozen,
+        waiting: line.waiting, lastBatch: [batch.first, batch.keys.length] };
+      if (!line.confirm(113, batch.keys[0])) throw Error('invalid recovery');
+      line.advance(start + 3100);
+      const reopened = line.local;
+      line.rebase(line.startAt + 2900);
+      line.advance(start + 3200);
+      return { sealed, blocked, reopened, local: line.local, waiting: line.waiting,
+        framesOnly: sent.every(m => m.type === 'frames') };
     });
   });
   expect(timelines[0]).toEqual(timelines[1]);
   expect(timelines[0].sealed.indexOf(16)).toBe(9);
-  expect(timelines[0]).toMatchObject({ confirmed: 112, local: 142, frozen: true, stop: ['pause','frames','frozen'], finalBatch: [113,30] });
+  expect(timelines[0]).toMatchObject({
+    blocked: { confirmed: 112, local: 142, frozen: false, waiting: true, lastBatch: [113,30] },
+    reopened: 143, local: 143, waiting: false, framesOnly: true
+  });
 });
 
 test('live stage changes switch three independent channels, preserve preferences and reset the seed', async ({ page }) => {
@@ -280,10 +292,10 @@ test('stage adapters and effect subscribers cannot alter the deterministic match
   await page.goto('/twin-orbit/');
   await expect(page.locator('#start')).toBeEnabled();
   const result = await page.evaluate(async () => {
-    const {Orbit} = await import('/twin-orbit/engine.js?burst=1');
-    const {createMatch} = await import('/twin-orbit/match-engine.js');
-    const {createStageDirector} = await import('/twin-orbit/stages.js');
-    const {nextSeed} = await import('/twin-orbit/rules.js');
+    const {Orbit} = await import('/twin-orbit/engine/engine.js?burst=1');
+    const {createMatch} = await import('/twin-orbit/game/match-engine.js');
+    const {createStageDirector} = await import('/twin-orbit/stages/stages.js');
+    const {nextSeed} = await import('/twin-orbit/game/rules.js');
     const errors = [], scenes = [], attacks = [];
     const director = createStageDirector({
       sky: () => { throw Error('sky'); }, music: () => {}, blocks: () => {},
@@ -329,7 +341,7 @@ test('tetromino bag, four orientations, replay and switching piece sets on a fix
   await page.reload();
   await expect(page.locator('[data-set="tetromino-v1"]')).toHaveAttribute('aria-pressed','true');
   const data = await page.evaluate(async () => {
-    const { Orbit, shape } = await import('/twin-orbit/engine.js?burst=1');
+    const { Orbit, shape } = await import('/twin-orbit/engine/engine.js?burst=1');
     const game = new Orbit(17, 95, false);
     const ids = [];
     const mask = [];
@@ -415,8 +427,8 @@ test('burst pressure drops from danger to warning to clear, with independent loc
   await page.locator('#start').click();
   await expect(page.locator('#hint')).toContainText('우 Shift 터뜨리기');
   const levels = await page.evaluate(async () => {
-    const { pressure } = await import('/twin-orbit/view-model.js?burst=1');
-    const { rulesFor } = await import('/twin-orbit/rules.js?burst=1');
+    const { pressure } = await import('/twin-orbit/view/view-model.js?burst=1');
+    const { rulesFor } = await import('/twin-orbit/game/rules.js?burst=1');
     const rules = rulesFor({flags: 281, version: 4});
     const b = new Uint32Array(121);
     b[45] = 2;
@@ -449,7 +461,7 @@ test('match book keeps CPU totals only and separates local duels from playbacks'
   await page.fill('#partner','유성');
   await page.click('#bookClose');
   await page.evaluate(async () => {
-    const {createRecords}=await import('/twin-orbit/records.js?records=1');
+    const {createRecords}=await import('/twin-orbit/online/records.js?records=1');
     const get=(k,d)=>JSON.parse(localStorage.getItem('orbit.'+k))??d;
     const save=(k,v)=>localStorage.setItem('orbit.'+k,JSON.stringify(v));
     const book=createRecords({get,save});
@@ -505,4 +517,64 @@ test('mobile listening room seeks the drift, switches songs and starts the chose
   await expect(page.locator('#stageName')).toContainText('심야 서킷');
   await page.locator('#stageName').click();
   await expect(page.locator('#stageName')).not.toContainText('심야 서킷');
+});
+
+test('a missing input stream shows peer wait and recovers without a new ready handshake', async ({browser}) => {
+  const players = await Promise.all([browser.newPage(),browser.newPage()]);
+  const [host, guest] = players;
+  const both = fn => Promise.all(players.map(fn));
+  try {
+    await both(async p => {
+      const cdp = await p.context().newCDPSession(p);
+      await cdp.send('Emulation.setFocusEmulationEnabled', {enabled:true});
+      await p.addInitScript(() => {
+        localStorage.setItem('orbit.music', 'false');
+        window.probes = [];
+        window.rebases = [];
+        window.WebSocket = class extends WebSocket {
+          constructor(...args) {
+            super(...args);
+            this.addEventListener('message', e => {
+              const m = JSON.parse(e.data);
+              if (m.type === 'rebase') window.rebases.push(m.startAt);
+              if (Array.isArray(m)) window.confirmed = m[0];
+            });
+          }
+          send(data) {
+            const m = JSON.parse(data);
+            if (m.type === 'clock') window.probes.push(m.sent);
+            if (window.blocked && m.type === 'frames') {
+              window.blocked.push(() => super.send(data));
+            } else super.send(data);
+          }
+        };
+      });
+    });
+    await host.goto('/twin-orbit/?online=1');
+    await host.locator('#createRoom').click();
+    await guest.goto('/twin-orbit/#' + await host.locator('#roomCode').innerText());
+    await guest.locator('#joinRoom').click();
+    await both(p => p.locator('#ready').click());
+    await both(p => p.waitForFunction(() => window.confirmed >= 5));
+    const samples = await host.evaluate(() => window.probes);
+    expect(samples[1] - samples[0]).toBeGreaterThanOrEqual(65);
+    expect(samples[2] - samples[1]).toBeGreaterThanOrEqual(65);
+    await guest.evaluate(() => { window.blocked = []; });
+    await expect(host.locator('#networkStatus')).toHaveText('상대방 응답 대기 중…');
+    await expect(host.locator('#networkStatus')).toBeVisible();
+    const before = await host.evaluate(() => window.confirmed);
+    await guest.evaluate(() => {
+      const messages = window.blocked;
+      window.blocked = null;
+      messages.forEach(send => send());
+    });
+    await both(p => p.waitForFunction(tick => window.confirmed > tick + 4, before));
+    await both(p => expect(p.locator('#networkStatus')).toBeHidden());
+    await both(p => expect(p.locator('dialog')).toBeHidden());
+    const times = await both(p => p.evaluate(() => window.rebases));
+    expect(times[0].length).toBeGreaterThan(0);
+    expect(times[0]).toEqual(times[1]);
+  } finally {
+    await both(p => p.close());
+  }
 });

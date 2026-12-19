@@ -37,13 +37,29 @@ public class MainActivity extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 String path = request.getUrl().getPath();
-                if (!HOST.equals(request.getUrl().getHost()) || path == null) return null;
-                String file = path.equals("/") ? "index.html" : path.substring(1);
-                if (!(file.equals("lobby.html") || file.equals("lobby.css") || file.equals("lobby.js") || file.equals("rules.js") || file.equals("shot-engine.js") || file.equals("characters.js") || file.equals("shot-effects.js") || file.equals("ai.js") || file.equals("index.html") || file.equals("battleship.html") || file.equals("naval.css") || file.equals("naval-model.js") || file.equals("naval-client.js") || file.equals("naval.js") || file.equals("robots.html") || file.equals("robots.css") || file.equals("robot-model.js") || file.equals("robots.js") || file.equals("alkkagi.html") || file.equals("flight.html") || file.equals("arcade.css") || file.equals("hub.js") || file.equals("flight-model.js") || file.equals("flight.js") || file.equals("assets/pywel-panorama.png") || file.equals("assets/damiane-sprites-v2.png") || file.equals("style.css") || file.equals("physics.js") || file.equals("game.js") || file.equals("online.js") || file.equals("config.js"))) {
+                if (!HOST.equals(request.getUrl().getHost()) || path == null || !path.startsWith("/")) return null;
+                String file = path.substring(1);
+                if (path.endsWith("/")) file += "index.html";
+                // Only serve the packaged site, including nested game entry points.
+                if (!file.matches("(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\\.(html|css|js|png|svg|woff2|wasm|json|orb|txt|mp3)")) {
                     return new WebResourceResponse("text/plain", "UTF-8", new java.io.ByteArrayInputStream(new byte[0]));
                 }
-                String type = file.endsWith(".png") ? "image/png" : file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : "text/html";
-                try { return new WebResourceResponse(type, "UTF-8", getAssets().open(file)); }
+                String type;
+                switch (file.substring(file.lastIndexOf('.') + 1)) {
+                    case "html": type = "text/html"; break;
+                    case "css": type = "text/css"; break;
+                    case "js": type = "text/javascript"; break;
+                    case "png": type = "image/png"; break;
+                    case "svg": type = "image/svg+xml"; break;
+                    case "woff2": type = "font/woff2"; break;
+                    case "wasm": type = "application/wasm"; break;
+                    case "json": type = "application/json"; break;
+                    case "txt": type = "text/plain"; break;
+                    case "mp3": type = "audio/mpeg"; break;
+                    default: type = "application/octet-stream";
+                }
+                String encoding = type.startsWith("text/") ? "UTF-8" : null;
+                try { return new WebResourceResponse(type, encoding, getAssets().open(file)); }
                 catch (IOException error) { return new WebResourceResponse("text/plain", "UTF-8", new java.io.ByteArrayInputStream("Asset missing".getBytes())); }
             }
         });

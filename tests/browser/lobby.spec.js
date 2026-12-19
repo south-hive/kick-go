@@ -15,11 +15,11 @@ for(const game of ['alkkagi','naval'])test(`${game} public lobby starts only aft
     const row=guest.locator(`.room-card[data-code="${code}"]`);await expect(row).toBeVisible();await row.getByRole('button',{name:'참가',exact:true}).click();
     await expect(guest.locator('#players')).toContainText('친구 (2)');
     await host.locator('#ready').click();await expect(host.locator('#ready')).toHaveText('준비 취소');
-    await expect(guest).toHaveURL(/lobby.html/);
+    await expect(guest).toHaveURL(/lobby\//);
     await host.locator('#ready').click();await expect(host.locator('#ready')).toHaveText('준비');
     await guest.reload();await expect(guest.locator('#players')).toContainText('친구 (2)');
     await host.locator('#ready').click();await guest.locator('#ready').click();
-    const file=game==='alkkagi'?'alkkagi.html':'battleship.html';
+    const file=game==='alkkagi'?'alkkagi/':'battleship/';
     await expect(host).toHaveURL(new RegExp(file));await expect(guest).toHaveURL(new RegExp(file));
     if(game==='alkkagi'){
       await expect(host.locator('#iron-panel')).toBeVisible();
@@ -72,7 +72,7 @@ test('classic lobby carries its rule set through readiness, gameplay and reconne
     await guest.goto('/lobby.html');await guest.locator('#character').selectOption('naruto');await guest.goto(invite);await guest.locator('#join').click();await expect(guest.locator('#room-game')).toContainText('클래식');await expect(guest.locator('#players')).toContainText('나루토');
     await host.locator('#ready').click();await guest.locator('#ready').click();
     for(const p of [host,guest]){
-      await expect(p).toHaveURL(/alkkagi\.html/);await expect(p.locator('#ruleset')).toHaveValue('classic');await expect(p.locator('#ruleset')).toBeDisabled();
+      await expect(p).toHaveURL(/alkkagi\//);await expect(p.locator('#ruleset')).toHaveValue('classic');await expect(p.locator('#ruleset')).toBeDisabled();
       await expect(p.locator('#iron-panel')).toBeHidden();await expect(p.locator('#strike-pad')).toBeHidden();
     }
     const shooter=await host.evaluate(()=>net.state.turn===net.session.team)?host:guest;

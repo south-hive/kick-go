@@ -6,11 +6,11 @@
     <meta name="theme-color" content="#090d24" />
     <title>쌍궤도 · Twin Orbit</title>
     <link rel="stylesheet" href="./fonts/noto.css" />
-    <link rel="stylesheet" href="./style.css?records=1" />
+    <link rel="stylesheet" href="./view/style.css?records=1" />
   </head>
   <body>
     <canvas id="space" aria-hidden="true"></canvas>
-    <img id="pilot" src="./frog.svg" alt="" />
+    <img id="pilot" src="./view/frog.svg" alt="" />
     <header>
       <a class="mark" href="../">
         <svg width="36" height="30" viewBox="0 0 36 30" fill="none" aria-hidden="true">
@@ -113,6 +113,7 @@
       </div>
     </main>
     <main id="game" hidden>
+      <div id="networkStatus" role="status" aria-live="polite" hidden></div>
       <div id="matchbar"><b id="modeName"></b><span id="clock">00:00</span><span id="seedName"></span><button id="stageName" aria-label="다음 스테이지로 전환"></button></div>
       <div class="arena">
         <article id="p0"></article>
@@ -133,7 +134,7 @@
       </div>
     </main>
     <dialog id="dialog" class="panel"><div id="content"></div></dialog>
-    <script src="../config.js"></script>
-    <script type="module" src="./game.js?shuffle=2"></script>
+    <script src="../shared/config.js"></script>
+    <script type="module" src="./app/game.js?shuffle=2"></script>
   </body>
 </html>

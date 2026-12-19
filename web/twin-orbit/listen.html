@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>쌍궤도 · 음악 감상실</title>
     <link rel="stylesheet" href="./fonts/noto.css" />
-    <link rel="stylesheet" href="./style.css?stages=1" />
+    <link rel="stylesheet" href="./view/style.css?stages=1" />
     <style>
       header {
         position: static;
@@ -196,11 +196,11 @@
   <body>
     <header>
       <div class="title">
-        <img src="./frog.svg" alt="" />
+        <img src="./view/frog.svg" alt="" />
         <h1>음악 감상실</h1>
       </div>
       <nav>
-        <a href="./music-credits.txt" target="_blank" rel="noopener">음악 출처</a>
+        <a href="./audio/music-credits.txt" target="_blank" rel="noopener">음악 출처</a>
         <a id="open-game" href="./">게임 열기 →</a>
       </nav>
     </header>
@@ -220,6 +220,6 @@
         <output id="time">0:00</output>
       </div>
     </main>
-    <script type="module" src="./listen.js?race=1"></script>
+    <script type="module" src="./app/listen.js?race=1"></script>
   </body>
 </html>

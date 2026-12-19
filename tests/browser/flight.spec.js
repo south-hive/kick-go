@@ -9,7 +9,7 @@ test('selector opens both games and preserves old online invitations', async ({ 
   await page.locator('#choose-alkkagi').click();
   await expect(page.locator('#game')).toBeVisible();
   await page.goto('/#room=ABCDEF123456');
-  await expect(page).toHaveURL(/alkkagi\.html#room=ABCDEF123456/);
+  await expect(page).toHaveURL(/alkkagi\/#room=ABCDEF123456/);
   await expect(page.locator('#room-code')).toHaveValue('ABCDEF123456');
 });
 
