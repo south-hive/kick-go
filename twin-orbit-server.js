@@ -61,7 +61,7 @@ function attachTwinOrbit(server) {
         seat,
         count: room.players.length,
         seed: room.seed,
-        ruleset: rules.id,
+        ruleset: room.ruleset,
         flags: room.flags,
         timeline: room.players.every(x => x.timeline),
       }),
@@ -71,15 +71,16 @@ function attachTwinOrbit(server) {
     if (!m || typeof m !== 'object') return p.close(1008)
     const r = p.room
     if (!r) {
-      if (m.ruleset !== undefined && m.ruleset !== rules.id) return p.close(1008, 'ruleset')
-      p.roundSeed = m.ruleset === rules.id
+      const set = rules.sets.find(s => s.id === (m.ruleset ?? rules.id))
+      if (!set) return p.close(1008, 'ruleset')
+      p.roundSeed = m.ruleset === set.id
       p.timeline = m.timeline === 1
       if (m.version !== rules.version) return p.close(1008, 'version')
       if (
         m.type === 'create' &&
         Number.isInteger(m.flags) &&
-        m.flags >= 0 &&
-        m.flags <= 3 &&
+        m.flags >= set.flag &&
+        m.flags <= set.flag + 3 &&
         Number.isInteger(m.seed) &&
         m.seed >>> 0 === m.seed
       ) {
@@ -87,12 +88,16 @@ function attachTwinOrbit(server) {
         do {
           code = randomBytes(3).toString('hex').toUpperCase()
         } while (rooms.has(code))
-        p.room = { code, players: [p], phase: 'lobby', seed: m.seed, flags: 24 + m.flags, since: Date.now() }
+        p.room = { code, players: [p], phase: 'lobby', seed: m.seed, ruleset: set.id, flags: 24 + m.flags, since: Date.now() }
         rooms.set(code, p.room)
       } else if (m.type === 'join' && typeof m.code === 'string') {
         const target = rooms.get(m.code)
         if (!target || target.players.length !== 1 || target.phase !== 'lobby') {
           send(p, { type: 'unavailable' })
+          return p.close()
+        }
+        if (target.ruleset !== rules.id && !(Array.isArray(m.sets) && m.sets.includes(target.ruleset))) {
+          send(p, {type: 'unsupported'})
           return p.close()
         }
         target.players.push(p)

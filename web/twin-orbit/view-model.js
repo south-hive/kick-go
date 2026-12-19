@@ -1,6 +1,16 @@
 // Pure projections. No DOM, storage, timers or network access.
 export function side(s, i) {
-  return s.subarray(6 + i * 72, 78 + i * 72)
+  return s.subarray(6 + i * s[5], 6 + (i + 1) * s[5])
+}
+// V3 stored 16 rows, with any additional rows in the extension after word 71.
+export function fieldRows(board, height) {
+  const rows = board.slice(0, height),
+    colors = board.slice(16, 16 + height)
+  if (height > 16) {
+    rows.set(board.subarray(72, 76), 16)
+    colors.set(board.subarray(76, 80), 16)
+  }
+  return { rows, colors }
 }
 export function score(b) {
   return BigInt(b[61]) + (BigInt(b[62]) << 32n)
@@ -66,6 +76,7 @@ export function matchView({
     // Scores, attacks, effects, elimination and tape always use confirmed ticks.
     if (!future[64]) {
       local.set(future.subarray(0, 38))
+      if (future.length > 72) local.set(future.subarray(72, 80), 72)
       if (synced) local.set(future.subarray(45, 52), 45)
       for (const j of [46, 47, 58, 71]) local[j] = future[j]
     }

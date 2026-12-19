@@ -1,19 +1,28 @@
-import { side, score } from './view-model.js'
-import { paintBlock, skins } from './blocks.js'
+import { side, score, fieldRows } from './view-model.js?sets=1'
+import { paintBlock, skins } from './blocks.js?sets=1'
 const u = 32
 let shapes
-export function setupBoards(shape) {
-  shapes = Array.from({ length: 6 }, (_, k) =>
-    Array.from({ length: 4 }, (_, r) => {
+export function setupBoards(shape, rules) {
+  const { columns, rows, first } = rules
+  const pitch = rules.flag ? 4 : 3
+  const game = document.querySelector('#game')
+  game.dataset.ruleset = rules.id
+  game.style.setProperty('--field-width', (columns * 16) / rows)
+  shapes = []
+  notices.forEach((note) => {
+    note.tick = note.until = 0
+  })
+  rules.shapes.forEach((_, i) => {
+    const k = first + i
+    shapes[k] = Array.from({ length: 4 }, (_, r) => {
       let m = shape(k, r),
         a = []
-      for (let i = 0; i < 9; i++) if (m & (1 << i)) a.push([i % 3, Math.floor(i / 3)])
+      for (let i = 0; i < pitch * pitch; i++) if (m & (1 << i)) a.push([i % pitch, Math.floor(i / pitch)])
       return a
-    }),
-  )
+    })
+  })
   for (const el of document.querySelectorAll('article')) {
-    el.innerHTML =
-      '<div class="stat"><span></span><b></b></div><div class="board"><canvas width="288" height="512"></canvas></div><div class="info"><div>다음 조각<canvas width="180" height="76"></canvas></div><div class="incoming">예고<b>0</b><canvas width="180" height="76"></canvas></div><div class="readout">레벨<b></b></div><div class="readout">줄 수<b></b></div><div class="caption"></div></div>'
+    el.innerHTML = `<div class="stat"><span></span><b></b></div><div class="board"><canvas width="${columns * u}" height="${rows * u}"></canvas></div><div class="info"><div>다음 조각<canvas width="180" height="76"></canvas></div><div class="incoming">예고<b>0</b><canvas width="${columns * 20}" height="76"></canvas></div><div class="readout">레벨<b></b></div><div class="readout">줄 수<b></b></div><div class="caption"></div></div>`
   }
 }
 const texts = ['공격 발신', '방어 성공', '장애물 도착', '도구 사용', '', '줄 삭제', '탈락', '대기열 초과']
@@ -36,6 +45,9 @@ export function rememberNotice(i, flags, tick) {
 }
 export function draw({ state: s, names, both, clock, waiting, arrivals, rules }, blocks) {
   const skin = skins[blocks] ?? skins.arcade
+  const { columns, rows: height, first } = rules
+  // Colour lane 7 is neutral in old replays and the seventh piece in the new bag.
+  const pieceColor = (k) => (k - first === 6 ? 8 : k - first + 1)
   const tile = (c, x, y, n, k) => paintBlock(c, x, y, n, k, skin)
   for (let i = 0; i < 2; i++) {
     if (i === 1 && !both) continue
@@ -52,20 +64,24 @@ export function draw({ state: s, names, both, clock, waiting, arrivals, rules },
     const incoming = el.querySelector('.incoming')
     incoming.classList.toggle('active', !!b[45])
     set(incoming.querySelector('b'), b[45])
+    const { rows, colors } = fieldRows(b, height)
     const c = field
     c.fillStyle = skin.border
-    c.fillRect(0, 0, 288, 512)
-    for (let y = 0; y < 16; y++)
-      for (let x = 0; x < 9; x++) {
+    c.fillRect(0, 0, field.canvas.width, field.canvas.height)
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < columns; x++) {
         c.fillStyle = skin.grid
         c.fillRect(x * u + 1, y * u + 1, u - 2, u - 2)
-        if (b[y] & (1 << x)) tile(c, x * u, y * u, u, (b[y + 16] >> (x * 3)) & 7 || 7)
+        if (rows[y] & (1 << x)) {
+          const lane = (colors[y] >>> (x * 3)) & 7
+          tile(c, x * u, y * u, u, lane ? pieceColor(first + lane - 1) : 7)
+        }
       }
     if (!b[64] && b[58]) {
       let x = b[46] * u,
         y = b[71] * u
       c.fillStyle = '#ffe99b26'
-      c.fillRect(x, 0, u, 512)
+      c.fillRect(x, 0, u, field.canvas.height)
       c.strokeStyle = b[47] ? '#ff7dac' : '#66ffd9'
       c.lineWidth = 4
       c.strokeRect(x + 2, y + 2, u - 4, (b[47] ? u * 2 : u) - 4)
@@ -74,34 +90,35 @@ export function draw({ state: s, names, both, clock, waiting, arrivals, rules },
         x = b[33],
         y = b[34]
       let g = y
-      while (cells.every(([a, d]) => g + d + 1 < 16 && !(b[g + d + 1] & (1 << (x + a))))) g++
+      while (cells.every(([a, d]) => g + d + 1 < height && !(rows[g + d + 1] & (1 << (x + a))))) g++
       for (const [a, d] of cells) {
-        c.strokeStyle = skin.colors[b[32] + 1]
+        c.strokeStyle = skin.colors[pieceColor(b[32])]
         c.globalAlpha = 0.55
         c.lineWidth = 2
         c.strokeRect((x + a) * u + 3, (g + d) * u + 3, u - 6, u - 6)
         c.globalAlpha = 1
-        tile(c, (x + a) * u, (y + d) * u, u, b[32] + 1)
+        tile(c, (x + a) * u, (y + d) * u, u, pieceColor(b[32]))
       }
     } else {
       c.fillStyle = '#070b23b0'
-      c.fillRect(0, 0, 288, 512)
+      c.fillRect(0, 0, field.canvas.width, field.canvas.height)
       c.fillStyle = '#fff'
       c.font = '30px Display'
       c.textAlign = 'center'
-      c.fillText('탈락', 144, 255)
+      c.fillText('탈락', (columns * u) / 2, (height * u) / 2)
     }
     next.clearRect(0, 0, 180, 76)
-    echo.clearRect(0, 0, 180, 76)
+    echo.clearRect(0, 0, columns * 20, 76)
     for (let j = 0; j < 2; j++) {
       let k = b[36 + j],
         cells = shapes[k][0],
         w = Math.max(...cells.map((p) => p[0])),
         h = Math.max(...cells.map((p) => p[1]))
-      for (let [a, d] of cells) tile(next, 34 + 90 * j + (a - w / 2) * 22, 27 + (d - h / 2) * 22, 22, k + 1)
+      for (let [a, d] of cells)
+        tile(next, 34 + 90 * j + (a - w / 2) * 22, 27 + (d - h / 2) * 22, 22, pieceColor(k))
     }
     for (let j = 0; j < 4; j++)
-      for (let x = 0; x < 9; x++) {
+      for (let x = 0; x < columns; x++) {
         const a = x * 20,
           y = j * 19
         if (j >= b[45]) {
@@ -128,7 +145,7 @@ export function draw({ state: s, names, both, clock, waiting, arrivals, rules },
               ? (b[47] ? '절삭 ' : '메움 ') +
                 (b[58] / rules.tickRate).toFixed(1) +
                 '초' +
-                (b[71] > 15 ? ' · 무효' : '')
+                (b[71] >= height ? ' · 무효' : '')
               : note.until > s[3]
                 ? note.msg
                 : b[63]

@@ -14,7 +14,7 @@ test('arcade launches Twin Orbit and opens the online room from the lounge', asy
   await expect(page.locator('#createRoom')).toBeVisible();
 });
 
-test('online invite, shared pause and matching Twin Orbit replays', async ({ browser }) => {
+for (const four of [false, true]) test('online invite, shared pause and matching Twin Orbit replays · '+(four ? '7 pieces' : '6 pieces'), async ({ browser }) => {
   const host = await browser.newPage({ viewport: { width: 1200, height: 760 } });
   const guest = await browser.newPage({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
   const players = [host, guest];
@@ -25,6 +25,7 @@ test('online invite, shared pause and matching Twin Orbit replays', async ({ bro
       await session.send('Emulation.setFocusEmulationEnabled', { enabled: true });
     });
     await host.goto('/twin-orbit/');
+    if (four) await host.locator('[data-set="tetromino-v1"]').click();
     await host.locator('#online').click();
     await host.locator('#start').click();
     await host.locator('#createRoom').click();
@@ -36,6 +37,7 @@ test('online invite, shared pause and matching Twin Orbit replays', async ({ bro
     await guest.goto(url);
     await expect(guest.locator('#joinCode')).toHaveValue(code);
     await guest.locator('#joinRoom').click();
+    if (four) await both(page => expect(page.locator('#content')).toContainText('테트로미노 10×20'));
     await both(page => page.locator('#ready').click());
     await both(page => expect(page.locator('#game')).toBeVisible());
     await guest.locator('#stageName').tap();
@@ -61,13 +63,15 @@ test('online invite, shared pause and matching Twin Orbit replays', async ({ bro
     expect(a.inputs.length).toBeGreaterThan(0);
     expect(a.flags >>> 16).toBeGreaterThanOrEqual(42);
     expect(a).toEqual(b);
-    expect(a.ruleset).toBe('orbit-v3');
+    expect(a.ruleset).toBe(four ? 'tetromino-v1' : 'orbit-v3');
+    expect(a.flags & 64).toBe(four ? 64 : 0);
     expect(a).not.toHaveProperty('theme');
     await both(page => page.locator('#rematch').click());
     await both(page => expect(page.locator('dialog')).toBeHidden());
     const seeds = await both(page => page.locator('#seedName').textContent());
     expect(seeds[0]).toBe(seeds[1]);
     expect(seeds[0]).not.toBe('시드 ' + a.seed);
+    await both(page => expect(page.locator('#p0 .board canvas')).toHaveAttribute('width',four ? '320' : '288'));
   } finally {
     await both(page => page.close());
   }
@@ -140,7 +144,7 @@ test('prediction uses the live rules without changing the recording or authorita
   await page.goto('/twin-orbit/');
   await expect(page.locator('#start')).toBeEnabled();
   const result = await page.evaluate(async () => {
-    const {Orbit} = await import('/twin-orbit/engine.js?sync=1');
+    const {Orbit} = await import('/twin-orbit/engine.js?sets=1');
     const {Prediction} = await import('/twin-orbit/prediction.js');
     const before = new Orbit(2026, 27, false);
     const state = before.state().join();
@@ -251,7 +255,7 @@ test('stage adapters and effect subscribers cannot alter the deterministic match
   await page.goto('/twin-orbit/');
   await expect(page.locator('#start')).toBeEnabled();
   const result = await page.evaluate(async () => {
-    const {Orbit} = await import('/twin-orbit/engine.js?sync=1');
+    const {Orbit} = await import('/twin-orbit/engine.js?sets=1');
     const {createMatch} = await import('/twin-orbit/match-engine.js');
     const {createStageDirector} = await import('/twin-orbit/stages.js');
     const {nextSeed} = await import('/twin-orbit/rules.js');
@@ -286,4 +290,51 @@ test('stage adapters and effect subscribers cannot alter the deterministic match
   });
   expect(result).toEqual({ scenes: [0,1,2,0], errors: ['sky','sky','sky','sky','isolated'],
     attacks: [[51,6]], same: true, seed: 0 });
+});
+
+test('tetromino bag, four orientations, replay and switching back to a smaller board', async ({page}) => {
+  await page.goto('/twin-orbit/');
+  await page.locator('[data-set="tetromino-v1"]').click();
+  await page.reload();
+  await expect(page.locator('[data-set="tetromino-v1"]')).toHaveAttribute('aria-pressed','true');
+  const data = await page.evaluate(async () => {
+    const { Orbit, shape } = await import('/twin-orbit/engine.js?sets=1');
+    const game = new Orbit(17, 95, false);
+    const ids = [];
+    const mask = [];
+    for (let i=0;i<7;i++) {
+      const state = game.state();
+      if (state.length!==168 || state[5]!==81) throw Error('wrong state layout');
+      ids.push(state[38]);
+      const forecast = game.preview(0,Uint8Array.of(16));
+      game.step(16,0,false);
+      if (forecast.join()!==game.state().join()) throw Error('preview mismatch');
+      for (let rotation=0;rotation<4;rotation++) mask.push(shape(6+i,rotation));
+    }
+    game.free();
+    return {ids:ids.sort((a,b)=>a-b),mask};
+  });
+  expect(data.ids).toEqual([6,7,8,9,10,11,12]);
+  expect(data.mask.every(m=>m.toString(2).split('1').length===5)).toBe(true);
+  expect(data.mask.slice(0,2)).toEqual([15,4369]);
+  await page.locator('#opponent button').nth(1).click();
+  await page.locator('#start').click();
+  const canvas = page.locator('#p0 .board canvas');
+  await expect(canvas).toHaveAttribute('height','640');
+  await expect(page.locator('#p0 .incoming canvas')).toHaveAttribute('width','200');
+  for (let i=0; i<23 && !(await page.locator('#rematch').count());i++){
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(55);
+  }
+  await expect(page.locator('#rematch')).toBeVisible();
+  const result = await page.locator('#content table').textContent();
+  await page.locator('#back').click();
+  await page.locator('[data-set="orbit-v3"]').click();
+  await page.locator('#recent').click();
+  await expect(canvas).toHaveAttribute('height','640');
+  await expect(page.locator('#content table')).toHaveText(result);
+  await page.locator('#back').click();
+  await page.locator('#start').click();
+  await expect(canvas).toHaveAttribute('height','512');
 });

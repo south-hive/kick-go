@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id)
-export function transfer(i, holes, duration) {
+export function transfer(i, holes, duration, columns) {
   const from = $('p' + i)
     .querySelector('.board')
     .getBoundingClientRect()
@@ -8,14 +8,14 @@ export function transfer(i, holes, duration) {
     .getBoundingClientRect()
   const strip = document.createElement('div')
   strip.className = 'flying'
-  for (let x = 0; x < 9; x++) {
+  for (let x = 0; x < columns; x++) {
     const tile = document.createElement('i')
     if (holes & (1 << x)) tile.className = 'hole'
     strip.append(tile)
   }
   document.body.append(strip)
-  const start = from.left + from.width / 2 - 54,
-    end = to.left + to.width / 2 - 54
+  const start = from.left + from.width / 2 - 6 * columns,
+    end = to.left + to.width / 2 - 6 * columns
   strip.style.left = start + 'px'
   strip.style.top = from.bottom - 30 + 'px'
   const anim = strip.animate(
@@ -29,7 +29,7 @@ export function transfer(i, holes, duration) {
 }
 
 // A new match gets new queues. They describe in-flight visuals only.
-export function attachEffects(on, { seat, clock, rate, names, play, showSurvivor, notice }) {
+export function attachEffects(on, { seat, clock, rate, names, play, showSurvivor, notice, columns }) {
   let until = 0
   const deliveries = [[], []]
   on('board', ({ player, flags, tick }) => {
@@ -51,7 +51,7 @@ export function attachEffects(on, { seat, clock, rate, names, play, showSurvivor
     until = tick + 45
     const from = player ^ seat
     $('transfer').textContent = from ? '◀◀' : '▶▶'
-    transfer(from, holes, delay ? (Math.max(1, left) * 1000) / rate : 650)
+    transfer(from, holes, delay ? (Math.max(1, left) * 1000) / rate : 650, columns)
   })
   return (time) => {
     if (until && time >= until) {

@@ -44,13 +44,13 @@ export function createMatch(Orbit, tape, playback, onError = console.error) {
       if (!playback) tape.inputs.push(saved)
       state = engine.state()
       for (let player = 0; player < 2; player++) {
-        const base = 6 + player * 72
+        const base = 6 + player * state[5]
         const flags = state[base + 66]
         if (!flags) continue
         emit('board', { player, flags })
         if (flags & 1) emit('attack', { player, holes: state[base + 67], delay, due: state[3] + delay })
         if (flags & 64 && !state[4])
-          emit('survivor', { player: 1 - player, bonus: state[6 + (1 - player) * 72 + 63] })
+          emit('survivor', { player: 1 - player, bonus: state[6 + (1 - player) * state[5] + 63] })
       }
       return state.slice()
     },

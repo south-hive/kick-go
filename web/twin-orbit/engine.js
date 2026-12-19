@@ -5,10 +5,14 @@ export default async function init({ module_or_path } = {}) {
     api = new WebAssembly.Instance(module).exports
     return
   }
-  const response = await fetch(new URL('./engine_bg.wasm?sync=1', import.meta.url))
+  const response = await fetch(new URL('./engine_bg.wasm?sets=1', import.meta.url))
   if (!response.ok) throw Error('WASM HTTP ' + response.status)
   module = await WebAssembly.compile(await response.arrayBuffer())
   api = new WebAssembly.Instance(module).exports
+}
+function snapshot(wasm, ptr) {
+  const stride = new Uint32Array(wasm.memory.buffer, ptr, 6)[5]
+  return new Uint32Array(wasm.memory.buffer, ptr, 6 + 2 * stride).slice()
 }
 export class Orbit {
   constructor(seed, flags, demo) {
@@ -16,14 +20,14 @@ export class Orbit {
     this.api.start(seed, flags, +demo)
   }
   state() {
-    return new Uint32Array(this.api.memory.buffer, this.api.state(), 150).slice()
+    return snapshot(this.api, this.api.state())
   }
   preview(seat, inputs) {
     const wasm = this.api
     if (!wasm.preview) return null // Older cached engine
     const keys = inputs.subarray(0, 96)
     new Uint8Array(wasm.memory.buffer, wasm.preview_inputs(), keys.length).set(keys)
-    return new Uint32Array(wasm.memory.buffer, wasm.preview(seat, keys.length), 150).slice()
+    return snapshot(wasm, wasm.preview(seat, keys.length))
   }
   step(a, b, auto) {
     return this.api.step(a, b, +auto)

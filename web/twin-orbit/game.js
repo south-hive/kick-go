@@ -1,14 +1,14 @@
-import { rooms, invitation } from './online.js?stages=1'
+import { rooms, invitation } from './online.js?sets=1'
 import { Prediction } from './prediction.js'
-import { setupBoards, draw, rememberNotice } from './draw.js?stages=1'
-import { side, resultView, matchView } from './view-model.js'
-import { loadRules, rulesFor, nextSeed, ruleFlags } from './rules.js'
-import { attachEffects } from './effects.js'
+import { setupBoards, draw, rememberNotice } from './draw.js?sets=1'
+import { side, resultView, matchView } from './view-model.js?sets=1'
+import { loadRules, rulesFor, setForFlags, nextSeed, ruleFlags } from './rules.js?sets=1'
+import { attachEffects } from './effects.js?sets=1'
 import { createPresentation } from './presentation.js'
 import { connectControls } from './controls.js'
 import { getAudio, unlock, sound } from './audio.js'
 import { keyProfiles, createInput } from './input.js'
-import { createMatch } from './match-engine.js'
+import { createMatch } from './match-engine.js?sets=1'
 const $ = (id) => document.getElementById(id)
 const get = (k, d) => {
   try {
@@ -27,7 +27,7 @@ const input = createInput()
 function profile() {
   return (live ? tape.online || tape.flags & 4 : cpu || online) ? solo : duo
 }
-let rules, previousSeed, activeEffects
+let rules, selectedSet, previousSeed, activeEffects
 const preferences = { music: get('music', true), effects: get('fx', true) }
 let last = get('tape', null)
 let online = false,
@@ -106,7 +106,7 @@ function modal(html, buttons) {
 $('how').disabled = true
 $('how').onclick = () =>
   modal(
-    `<h2>게임 방법</h2><p>한 번에 <em>두 줄 이상</em>을 지우면 마지막 조각이 메운 열을 비워 상대에게 한 줄을 보냅니다. 예고의 빗금이 빈칸입니다. 온라인에서 비행 시간이 표시되면 공격이 도착한 뒤부터 적용됩니다. 다음 일반 조각으로 한 줄을 지우면 가장 오래된 예고 하나를 막습니다.</p><p>일반 ${rules.toolLines}줄마다 도구가 등장합니다. 좌우로 겨냥하고 회전으로 메움과 절삭을 바꾼 뒤 즉시 낙하로 확정하세요. 제한 시간은 ${rules.toolTicks / rules.tickRate}초입니다. 도구로는 점수나 방어를 얻지 못합니다.</p><p>일반 점수는 ${rules.scoreUnit} × 삭제 줄 수²입니다. 두 판이 모두 끝나면 합계가 높은 쪽이 이깁니다. 공방전에서 혼자 남으면 ${rules.survivalBonus}점을 한 번 받고 계속 플레이합니다. 이미 도착한 예고는 남습니다. 나란히는 공격과 보너스가 없습니다.</p><p>` +
+    `<h2>게임 방법</h2><p>쌍궤도는 9×16 판에서 크기가 다른 6종을, 테트로미노는 10×20 판에서 네 칸짜리 7종을 사용합니다. 조각은 종류별로 하나씩 섞어 뽑습니다. 온라인은 방장이 선택합니다. 공격 시연은 쌍궤도 규칙입니다.</p><p>한 번에 <em>두 줄 이상</em>을 지우면 마지막 조각이 메운 열을 비워 상대에게 한 줄을 보냅니다. 예고의 빗금이 빈칸입니다. 온라인에서 비행 시간이 표시되면 공격이 도착한 뒤부터 적용됩니다. 다음 일반 조각으로 한 줄을 지우면 가장 오래된 예고 하나를 막습니다.</p><p>일반 ${rules.toolLines}줄마다 도구가 등장합니다. 좌우로 겨냥하고 회전으로 메움과 절삭을 바꾼 뒤 즉시 낙하로 확정하세요. 제한 시간은 ${rules.toolTicks / rules.tickRate}초입니다. 도구로는 점수나 방어를 얻지 못합니다.</p><p>일반 점수는 ${rules.scoreUnit} × 삭제 줄 수²입니다. 두 판이 모두 끝나면 합계가 높은 쪽이 이깁니다. 공방전에서 혼자 남으면 ${rules.survivalBonus}점을 한 번 받고 계속 플레이합니다. 이미 도착한 예고는 남습니다. 나란히는 공격과 보너스가 없습니다.</p><p>` +
       controls() +
       '</p>',
     [
@@ -235,7 +235,7 @@ function restart() {
   if (tape.online) {
     menu()
     $('online').click()
-    net.choose(nextSeed(tape.seed), tape.flags & 3)
+    net.choose(nextSeed(tape.seed), tape.flags & 67)
     return
   }
   begin(
@@ -256,10 +256,16 @@ function start() {
   const value = $('seed').value.trim()
   const seed = value === '' ? nextSeed(previousSeed) : Number(value) >>> 0
   $('seed').value = ''
-  const mode = rules.modes[modeIndex]
-  if (online) return net.choose(seed, ruleFlags(mode, tools), invitation())
+  const mode = selectedSet.modes[modeIndex]
+  if (online) return net.choose(seed, ruleFlags(selectedSet, mode, tools), invitation())
   begin(
-    { version: rules.version, seed, flags: ruleFlags(mode, tools, cpu, level), demo: false, inputs: [] },
+    {
+      version: rules.version,
+      seed,
+      flags: ruleFlags(selectedSet, mode, tools, cpu, level),
+      demo: false,
+      inputs: [],
+    },
     false,
   )
 }
@@ -282,14 +288,16 @@ function begin(record, playback) {
   choice = false
   presentation.begin(rules.tickRate)
   nextOpponentPaint = 0
+  setupBoards(api.shape, rules)
   match = createMatch(api.Orbit, tape, replay)
   state = match.snapshot
-  names = ['1P', tape.flags & 4 ? 'CPU ' + (tape.flags >> 3) : '2P']
+  names = ['1P', tape.flags & 4 ? 'CPU ' + ((tape.flags >> 3) & 7) : '2P']
   if (net.connected) names[net.seat] += ' (나)'
   activeEffects = attachEffects(match.on, {
     seat: net.seat ?? 0,
     clock: () => net.timeline?.local,
     rate: rules.tickRate,
+    columns: rules.columns,
     names,
     notice: rememberNotice,
     showSurvivor: tape.version === rules.version,
@@ -307,6 +315,7 @@ function begin(record, playback) {
     (tape.demo ? '공격 시연' : rules.modes.find((m) => m.attack === Boolean(tape.flags & 1)).label)
   const travel = tape.flags >>> 16
   if (travel && tape.flags & 1) $('modeName').textContent += ' · 비행 ' + travel + '틱'
+  $('modeName').title = rules.label + ' · ' + rules.columns + '×' + rules.rows
   $('seedName').textContent = '시드 ' + tape.seed
   $('hint').textContent = tape.demo
     ? '1P 꺾쇠가 두 줄을 완성합니다.'
@@ -510,9 +519,35 @@ async function load() {
     rules.modes.forEach((mode, i) => {
       $('mode').children[i].textContent = mode.label
     })
-    const engine = await import('./engine.js?sync=1')
+    const engine = await import('./engine.js?sets=1')
     await engine.default()
-    setupBoards(engine.shape)
+    const saved = get('pieceSet', 'orbit-v3')
+    for (const set of rules.sets) {
+      const button = document.createElement('button')
+      button.dataset.set = set.id
+      button.innerHTML =
+        '<i aria-hidden="true"></i><span>' +
+        set.label +
+        ' ' +
+        set.shapes.length +
+        '종</span><b>' +
+        set.columns +
+        '×' +
+        set.rows +
+        '</b>'
+      $('pieceSet').append(button)
+    }
+    group(
+      'pieceSet',
+      Math.max(
+        0,
+        rules.sets.findIndex((s) => s.id === saved),
+      ),
+      (i) => {
+        selectedSet = setForFlags(rules.sets[i].flag)
+        save('pieceSet', selectedSet.id)
+      },
+    )
     api = engine
     $('start').disabled = false
     $('start').textContent = online ? '온라인 대전 열기' : '▶　대전 시작'

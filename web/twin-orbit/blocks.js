@@ -1,13 +1,13 @@
-const colors = ['', '#66e4fa', '#fba664', '#ffe270', '#8c9bfa', '#ff81ae', '#50deb7', '#8c96ba']
+const colors = ['', '#66e4fa', '#fba664', '#ffe270', '#8c9bfa', '#ff81ae', '#50deb7', '#8c96ba', '#f65b65']
 export const skins = {
   arcade: { colors, grid: '#121b37', border: '#090f27' },
   ice: {
-    colors: ['', '#53e7ff', '#ffae66', '#ffdf66', '#a79cfc', '#ff7eb7', '#40e6b0', '#92abbc'],
+    colors: ['', '#53e7ff', '#ffae66', '#ffdf66', '#a79cfc', '#ff7eb7', '#40e6b0', '#92abbc', '#ff6a72'],
     grid: '#0e303c',
     border: '#061d2c',
   },
   neon: {
-    colors: ['', '#51e7ff', '#ff905a', '#ffe345', '#b989ff', '#ff5e9a', '#68ffb3', '#a2a3bd'],
+    colors: ['', '#51e7ff', '#ff905a', '#ffe345', '#b989ff', '#ff5e9a', '#68ffb3', '#a2a3bd', '#ff4b56'],
     grid: '#2c172b',
     border: '#190e21',
   },

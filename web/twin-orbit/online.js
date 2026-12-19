@@ -1,3 +1,4 @@
+import { setForFlags } from './rules.js?sets=1'
 import { Clock, Timeline } from './timeline.js?stages=1'
 const $ = (id) => document.getElementById(id)
 const valid = /^[0-9A-F]{6}$/
@@ -114,12 +115,19 @@ export function rooms({
   function lobby() {
     const { flags, seed, code, seat, count } = room
     const joined = count === 2
+    const set = setForFlags(flags)
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
     modal(
       '<h2>온라인 대전</h2><div class="room-label">방 코드</div><strong id="roomCode">' +
         code +
         '</strong>' +
         '<p class="room-label">' +
+        set.label +
+        ' ' +
+        set.columns +
+        '×' +
+        set.rows +
+        ' · ' +
         (flags & 1 ? '공방전' : '나란히') +
         ' · 도구 ' +
         (flags & 2 ? '켜짐' : '꺼짐') +
@@ -163,9 +171,19 @@ export function rooms({
     timeout = setTimeout(() => fail(unavailable), 90000)
     ws.onopen = () => {
       if (socket === ws)
-        send({ ...request, version: getRules().version, ruleset: getRules().id, timeline: timelineVersion })
+        send({
+          ...request,
+          version: getRules().version,
+          ruleset: setForFlags(request.flags ?? 0).id,
+          sets: getRules().sets.map((s) => s.id),
+          timeline: timelineVersion,
+        })
     }
-    ws.onclose = () => {
+    ws.onclose = (event) => {
+      if (socket === ws && !room && request.flags & 64 && event.code === 1008)
+        return fail(
+          '이 서버에서는 아직 테트로미노 대전을 지원하지 않습니다. 쌍궤도 규칙으로 방을 열 수 있습니다.',
+        )
       if (socket === ws) fail(room ? '서버 연결이 끊어졌습니다.' : unavailable)
     }
     ws.onmessage = ({ data }) => {
@@ -180,12 +198,17 @@ export function rooms({
         return
       }
       switch (m.type) {
+        case 'unsupported':
+          return fail('이 방의 조각 규칙을 지원하지 않습니다. 새로고침해 주세요.')
         case 'unavailable':
           return fail('없는 방이거나 이미 두 명이 참가한 방입니다.')
         case 'left':
           return fail('상대가 방을 나갔습니다.')
         case 'room':
-          if (m.ruleset && m.ruleset !== getRules().id)
+          if (
+            (m.ruleset ?? 'orbit-v3') !== setForFlags(m.flags).id ||
+            (request.type === 'create' && (m.flags & 64) !== (request.flags & 64))
+          )
             return fail('경기 규칙이 다릅니다. 새로고침해 주세요.')
           if (!valid.test(m.code) || !Number.isInteger(m.seed)) return fail(unavailable)
           room = m

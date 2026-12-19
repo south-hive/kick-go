@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#090d24" />
     <title>쌍궤도 · Twin Orbit</title>
     <link rel="stylesheet" href="./fonts/noto.css" />
-    <link rel="stylesheet" href="./style.css?stages=1" />
+    <link rel="stylesheet" href="./style.css?sets=1" />
   </head>
   <body>
     <canvas id="space" aria-hidden="true"></canvas>
@@ -65,6 +65,7 @@
         <div>✦ &nbsp; T W I N &nbsp; O R B I T &nbsp; ✦</div>
       </div>
       <div class="panel setup">
+        <div class="seg" id="pieceSet" role="group" aria-label="조각 규칙과 판 크기"></div>
         <div class="options">
           <section>
             <label>대전 상대</label>
@@ -131,6 +132,6 @@
     </main>
     <dialog id="dialog" class="panel"><div id="content"></div></dialog>
     <script src="../config.js"></script>
-    <script type="module" src="./game.js?stages=1"></script>
+    <script type="module" src="./game.js?sets=1"></script>
   </body>
 </html>
