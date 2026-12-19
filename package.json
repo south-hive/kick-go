@@ -9,7 +9,7 @@
     "build:release": "node scripts/stamp-release.js"
   },
   "dependencies": {
-    "ws": "^8.21.3"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0"
