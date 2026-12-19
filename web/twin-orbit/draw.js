@@ -1,5 +1,5 @@
-import { side, score, fieldRows } from './view-model.js?sets=1'
-import { paintBlock, skins } from './blocks.js?sets=1'
+import { side, score, fieldRows } from './view-model.js?board=4'
+import { paintBlock, skins } from './blocks.js?board=4'
 const u = 32
 let shapes
 export function setupBoards(shape, rules) {

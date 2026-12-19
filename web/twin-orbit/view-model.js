@@ -39,7 +39,7 @@ export function resultView(state, names, tape) {
       : ' 최종 ' + (totals[v - 1] - totals[2 - v]).toLocaleString() + '점 차이입니다.')
   if (tape.demo) {
     title = '시연 완료'
-    reason = '꺾쇠가 만든 예고 행 505를 ' + (b[60] ? '한 줄로 막았습니다.' : '그대로 받았습니다.')
+    reason = '꺾쇠가 만든 예고 행을 ' + (b[60] ? '한 줄로 막았습니다.' : '그대로 받았습니다.')
   }
   return {
     title,

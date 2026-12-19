@@ -1,7 +1,8 @@
 // The only owner of the live WASM instance. A presentation subscriber receives
 // immutable values, never the engine, the input log, or a writable board.
 export function createMatch(Orbit, tape, playback, onError = console.error) {
-  const engine = new Orbit(tape.seed, tape.flags, tape.demo)
+  const legacy = playback && tape.version < 4 && !(tape.flags & 64)
+  const engine = new Orbit(tape.seed, tape.flags | (legacy ? 128 : 0), tape.demo)
   const listeners = new Map()
   let state = engine.state()
   const delay = tape.flags >>> 16

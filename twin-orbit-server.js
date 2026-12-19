@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs')
 const path = require('node:path')
 const { WebSocketServer, WebSocket } = require('ws')
 
-const rules = require('./web/twin-orbit/rules-v3.json')
+const rules = require('./web/twin-orbit/rules-v4.json')
 const orbitPath = '/ws/twin-orbit'
 const engine = new WebAssembly.Module(readFileSync(path.join(__dirname, 'web/twin-orbit/engine_bg.wasm')))
 

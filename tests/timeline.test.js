@@ -28,16 +28,17 @@ test('a late attack keeps its original tick and cannot affect either earlier loc
     if (Array.isArray(m)) tapes[i].push(m);
   }));
   await Promise.all(players.map(p => once(p,'open')));
-  send(0, {type:'create', seed:70, flags:3, version:3, timeline:1});
+  send(0, {type:'create', seed:23, flags:3, version:4, timeline:1});
   await until(() => code);
-  send(1, {type:'join', code, version:3, timeline:1});
+  send(1, {type:'join', code, version:4, timeline:1});
   await until(() => app.orbit.rooms.get(code).players.length === 2);
   for (const i of [0,1]) send(i, {type:'ready', rtt:60});
   await until(() => epochs[0] && epochs[1]);
   assert.deepEqual(epochs[0],epochs[1]);
   const {run, flags, flight, startAt} = epochs[0];
   assert.equal(flight,42);
-  const moves = [16,1,1,1,16,1,1,1,16,2,2,2,16,4,4,1,16,2,2,2,2,16,4,2,2,16].flatMap(k => [k,0]);
+  // Seed 23 clears two rows in column 8 and 9 on the last command.
+  const moves = [1,0,1,0,1,16,16,2,0,2,0,2,0,2,16,4,4,1,16,4,1,0,1,0,1,0,1,16,4,2,16,2,0,2,0,2,16,2,0,2,16,4,4,2,0,2,0,2,0,2,16];
   const keys = (i,tick) => i ? ([75,93,94].includes(tick) ? 16 : 0) : (moves[tick-1] || 0);
   const batch = (i,first,last) => send(i,{type:'frames',run,first,
     keys:Array.from({length:last-first+1},(_,n)=>keys(i,first+n))});
@@ -56,15 +57,15 @@ test('a late attack keeps its original tick and cannot affect either earlier loc
   assert.deepEqual(tapes[0],tapes[1]);
   const replay = new WebAssembly.Instance(new WebAssembly.Module(
     readFileSync('web/twin-orbit/engine_bg.wasm'))).exports;
-  replay.start(70,flags,0);
+  replay.start(23,flags,0);
   for (const [index,[tick,a,b]] of tapes[0].entries()) {
     assert.deepEqual([tick,a,b],[index+1,keys(0,tick),keys(1,tick)]);
     replay.step(a,b,0);
-    const s = new Uint32Array(replay.memory.buffer,replay.state(),150);
-    const target = s.subarray(78);
-    if (tick === 51) assert.equal(s[6+67],96);
+    const s = new Uint32Array(replay.memory.buffer,replay.state(),168);
+    const target = s.subarray(6+s[5]);
+    if (tick === 51) assert.equal(s[6+67],768);
     if (tick < 93) assert.equal(target[45],0);
-    if (tick === 93) assert.deepEqual([target[45],target[48],target[15]],[1,415,24]);
-    if (tick === 94) assert.deepEqual([target[45],target[15]],[0,415]);
+    if (tick === 93) assert.deepEqual([target[45],target[48],target[75]],[1,255,16]);
+    if (tick === 94) assert.deepEqual([target[45],target[75]],[0,255]);
   }
 });

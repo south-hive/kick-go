@@ -1,4 +1,4 @@
-import { setForFlags } from './rules.js?sets=1'
+import { setForFlags } from './rules.js?board=4'
 import { Clock, Timeline } from './timeline.js?stages=1'
 const $ = (id) => document.getElementById(id)
 const valid = /^[0-9A-F]{6}$/
@@ -180,10 +180,8 @@ export function rooms({
         })
     }
     ws.onclose = (event) => {
-      if (socket === ws && !room && request.flags & 64 && event.code === 1008)
-        return fail(
-          '이 서버에서는 아직 테트로미노 대전을 지원하지 않습니다. 쌍궤도 규칙으로 방을 열 수 있습니다.',
-        )
+      if (socket === ws && !room && event.code === 1008)
+        return fail('대전 서버가 10×20 규칙을 지원하지 않습니다. 서버 업데이트 후 다시 시도해 주세요.')
       if (socket === ws) fail(room ? '서버 연결이 끊어졌습니다.' : unavailable)
     }
     ws.onmessage = ({ data }) => {
@@ -206,7 +204,7 @@ export function rooms({
           return fail('상대가 방을 나갔습니다.')
         case 'room':
           if (
-            (m.ruleset ?? 'orbit-v3') !== setForFlags(m.flags).id ||
+            m.ruleset !== setForFlags(m.flags).id ||
             (request.type === 'create' && (m.flags & 64) !== (request.flags & 64))
           )
             return fail('경기 규칙이 다릅니다. 새로고침해 주세요.')

@@ -8,10 +8,11 @@ function freeze(value) {
   return value
 }
 export async function loadRules() {
-  const res = await fetch(new URL('./rules-v3.json?sets=1', import.meta.url))
+  const res = await fetch(new URL('./rules-v4.json?board=4', import.meta.url))
   if (!res.ok) throw Error('Rules HTTP ' + res.status)
   const spec = freeze(await res.json())
-  if (spec.version !== 3 || spec.id !== 'orbit-v3') throw Error('지원하지 않는 규칙 버전')
+  if (spec.version !== 4 || spec.id !== 'orbit-v4' || spec.columns !== 10 || spec.rows !== 20)
+    throw Error('지원하지 않는 규칙 버전')
   let first = 0
   for (const set of spec.sets) {
     registry.set(set.id, freeze({ ...spec, ...set, first }))
@@ -21,11 +22,17 @@ export async function loadRules() {
 }
 export function rulesFor(record) {
   const rules = setForFlags(record.flags)
+  const oldSix = record.version < 4 && !rules.flag
+  const id = oldSix ? 'orbit-v3' : rules.id
   if (
-    (record.ruleset && record.ruleset !== rules.id) ||
-    (record.version !== rules.version && !(record.version === 2 && !rules.flag))
+    ![2, 3, 4].includes(record.version) ||
+    (record.ruleset && record.ruleset !== id) ||
+    record.flags & 128 ||
+    (record.demo && rules.flag)
   )
     throw Error('리플레이 규칙을 확인하세요.')
+  // Historical dimensions are private to this playback, never a selectable set.
+  if (oldSix) return Object.freeze({ ...rules, id, columns: 9, rows: 16 })
   return rules
 }
 export function setForFlags(flags) {

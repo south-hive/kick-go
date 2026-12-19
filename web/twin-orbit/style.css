@@ -402,7 +402,7 @@ body.playing:before {
 article {
   --accent: var(--mint);
   display: grid;
-  grid-template-columns: calc(var(--field-width, 9) * var(--unit)) min(12vw, 126px);
+  grid-template-columns: calc(var(--field-width, 8) * var(--unit)) min(12vw, 126px);
   gap: 10px 14px;
 }
 #p1 {
@@ -646,7 +646,7 @@ article {
   article {
     display: flex;
     flex-direction: column;
-    width: calc(var(--unit) * var(--field-width, 9));
+    width: calc(var(--unit) * var(--field-width, 8));
     gap: 5px;
   }
   .stat {
@@ -776,7 +776,7 @@ article {
   }
   .arena article {
     display: grid;
-    grid-template-columns: calc(var(--field-width, 9) * var(--unit)) 72px;
+    grid-template-columns: calc(var(--field-width, 8) * var(--unit)) 72px;
     width: auto !important;
     gap: 4px 7px;
   }
@@ -1021,8 +1021,6 @@ article {
   display:flex; justify-content:center; align-items:center; gap:10px;
   height:52px; font-weight:700; font-size:15px;
 }
-#pieceSet b { font: bold 13px monospace; color:var(--muted); }
-#pieceSet .on b { color:var(--mint); }
 #pieceSet i {
   display:block; width:6px; height:6px; margin:0 8px; background:#ff81ae;
   box-shadow:-7px 0 #ff81ae,7px 0 #ff81ae,0 -7px #ff81ae,0 7px #ff81ae;
@@ -1034,12 +1032,8 @@ article {
 @media (max-width:700px) {
   #pieceSet { margin-bottom:12px; gap:6px; }
   #pieceSet button { height:46px; gap:6px; font-size:13px; }
-  #pieceSet b { font-size:11px; }
 }
 @media (max-width:390px) {
-  #pieceSet button { display:grid; grid-template-columns:auto auto; gap:0 6px; align-content:center; }
-  #pieceSet i { grid-row:1 / 3; }
-  #pieceSet b { margin-top:2px; }
 }
 @media (max-width:700px) and (max-height:680px) {
   #menu { padding-top:60px; padding-bottom:12px; gap:14px; }
@@ -1047,7 +1041,7 @@ article {
   .logo div { font-size:10px; }
 }
 @media (max-width:700px) and (orientation:portrait) {
-  #game[data-ruleset="tetromino-v1"] #p1 { width:min(26vw, 14.4dvh); }
+  #game #p1 { width:min(26vw, 14.4dvh); }
 }
 .orbit { pointer-events:none; }
 .mark, #seed::placeholder { font-family:'Noto Sans KR Variable', sans-serif; }
