@@ -38,11 +38,26 @@ const notices = [{}, {}]
 function set(el, v) {
   if (el.textContent !== String(v)) el.textContent = v
 }
-export function draw(s, names) {
+// Preserve transient events even when a board skips a paint.
+export function rememberNotice(i, b, tick) {
+  const note = notices[i]
+  if (note.tick > tick) note.until = 0
+  note.tick = tick
+  if (b[66])
+    for (let j of [6, 7, 1, 2, 0, 3, 5])
+      if (b[66] & (1 << j)) {
+        note.msg = texts[j]
+        note.until = tick + 65
+        break
+      }
+}
+export function draw(s, names, both = true) {
   for (let i = 0; i < 2; i++) {
+    if (i === 1 && !both) continue
     const el = document.querySelector('#p' + i),
       b = side(s, i),
       [field, next, echo] = [...el.querySelectorAll('canvas')].map((x) => x.getContext('2d'))
+    rememberNotice(i, b, s[3])
     el.classList.toggle('out', !!b[64])
     set(el.querySelector('.stat span'), names[i])
     set(el.querySelector('.stat b'), score(b).toLocaleString())
@@ -119,15 +134,6 @@ export function draw(s, names) {
         }
       }
     const note = notices[i]
-    if (note.tick > s[3]) note.until = 0
-    note.tick = s[3]
-    if (b[66])
-      for (let j of [6, 7, 1, 2, 0, 3, 5])
-        if (b[66] & (1 << j)) {
-          note.msg = texts[j]
-          note.until = s[3] + 65
-          break
-        }
     set(
       el.querySelector('.caption'),
       b[64]

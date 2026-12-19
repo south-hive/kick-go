@@ -33,6 +33,7 @@ function attachTwinOrbit(server) {
   function clear(room) {
     for (const p of room.players) {
       p.ready = false
+      p.seq = 0
       p.held = 0
       p.hit = 0
     }
@@ -103,6 +104,7 @@ function attachTwinOrbit(server) {
         Number.isInteger(m.hit) &&
         (m.hit & 31) === m.hit
       ) {
+        if (Number.isSafeInteger(m.seq) && m.seq > p.seq) p.seq = m.seq
         p.held = m.held
         p.hit |= m.hit
       } else if (m.type === 'pause') {
@@ -172,7 +174,7 @@ function attachTwinOrbit(server) {
         r.game.step(a, b, 0)
         // The fifth u32 of the engine state is the match result.
         const result = new Uint32Array(r.game.memory.buffer, r.game.state(), 5)[4]
-        broadcast(r, [++r.tick, a, b, result])
+        broadcast(r, [++r.tick, a, b, result, r.players[0].seq, r.players[1].seq])
         r.next += 1000 / 60
         if (result) {
           r.phase = 'done'

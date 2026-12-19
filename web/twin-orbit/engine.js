@@ -18,6 +18,13 @@ export class Orbit {
   state() {
     return new Uint32Array(this.api.memory.buffer, this.api.state(), 150).slice()
   }
+  preview(seat, inputs) {
+    const wasm = this.api
+    if (!wasm.preview) return null // Older cached engine
+    const keys = inputs.subarray(0, 32)
+    new Uint8Array(wasm.memory.buffer, wasm.preview_inputs(), keys.length).set(keys)
+    return new Uint32Array(wasm.memory.buffer, wasm.preview(seat, keys.length), 150).slice()
+  }
   step(a, b, auto) {
     return this.api.step(a, b, +auto)
   }

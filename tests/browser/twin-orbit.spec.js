@@ -69,3 +69,93 @@ test('piano preview works without a module worker or recording', async ({ page }
   await page.locator('#play').click();
   await expect.poll(() => page.locator('#position').evaluate(e => e.valueAsNumber)).toBeGreaterThan(0);
 });
+
+test('both seats respond before any server echo and converge on pause', async ({ browser }) => {
+  const players = await Promise.all([browser.newPage(), browser.newPage({ hasTouch: true })]);
+  const [a, b] = players;
+  const both = fn => Promise.all(players.map(fn));
+  const board = (p, id) => p.locator('#p' + id + ' .board canvas').evaluate(c => c.toDataURL());
+  try {
+    await both(async page => {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+      await page.addInitScript(() => {
+        localStorage.setItem('orbit.music', 'false');
+        // Stall the return path after both clients start. Keep outbound inputs live.
+        window.backlog = [];
+        window.WebSocket = class extends WebSocket {
+          set onmessage(fn) {
+            this.addEventListener('message', e => {
+              const data = JSON.parse(e.data);
+              if (data.type === 'start') window.stalled = true;
+              if (window.stalled && Array.isArray(data)) {
+                window.backlog.push(() => fn(e));
+              } else fn(e);
+            });
+          }
+        };
+      });
+    });
+    await a.goto('/twin-orbit/?online=1');
+    await a.locator('#createRoom').click();
+    await b.goto('/twin-orbit/#' + await a.locator('#roomCode').innerText());
+    await b.locator('#joinRoom').click();
+    await both(p => p.locator('#ready').click());
+    await both(p => expect(p.locator('#game')).toBeVisible());
+    const start = await board(a, 0);
+    await a.keyboard.down('ArrowLeft');
+    await b.locator('#touch button:last-child').tap();
+    await both(async p => {
+      await expect.poll(() => board(p, 0)).not.toBe(start);
+      expect(await board(p, 1)).toBe(start);
+    });
+    await a.keyboard.up('ArrowLeft');
+    await a.keyboard.press('ArrowUp');
+    await a.keyboard.press('Space');
+    await both(p => p.waitForFunction(() => window.backlog.length > 12));
+    await both(p => p.evaluate(() => {
+      window.stalled = false;
+      for (const run of window.backlog.splice(0)) run();
+    }));
+    await a.keyboard.press('Escape');
+    await both(p => expect(p.locator('#resume')).toBeVisible());
+    await expect.poll(() => board(b, 1)).toBe(await board(a, 0));
+    expect(await board(a, 1)).toBe(await board(b, 0));
+  } finally {
+    await both(p => p.close());
+  }
+});
+
+test('prediction uses the live rules without changing the recording or authoritative match', async ({page}) => {
+  await page.goto('/twin-orbit/');
+  await expect(page.locator('#start')).toBeEnabled();
+  const result = await page.evaluate(async () => {
+    const {Orbit} = await import('/twin-orbit/engine.js');
+    const {Prediction} = await import('/twin-orbit/prediction.js');
+    const before = new Orbit(2026, 27, false);
+    const state = before.state().join();
+    for (const seat of [0, 1]) {
+      const actual = new Orbit(2026, 27, false);
+      const keys = Uint8Array.of(1,1,1,1,1,1,1,1,1,1,1,0,4,8,8,16,0,2,16);
+      for (const key of keys) actual.step(seat ? 0 : key, seat ? key : 0, false);
+      if (before.preview(seat, keys).join() !== actual.state().join()) return 'preview mismatch';
+      if (before.state().join() !== state) return 'live match changed';
+      actual.free();
+    }
+    before.free();
+    for (const legacy of [true, false]) {
+      const prediction = new Prediction();
+      prediction.send(1, 1, 0);
+      prediction.send(0, 0, 30);
+      prediction.send(0, 16, 60);
+      prediction.confirm(1, legacy ? undefined : 1, 210);
+      prediction.confirm(0, legacy ? undefined : 2, 240);
+      const pending = prediction.forecast(250);
+      if (pending.filter(m => m === 16).length !== 1) return 'missing pending drop';
+      prediction.confirm(16, legacy ? undefined : 3, 270);
+      if (prediction.forecast(280).some(Boolean)) return 'duplicate drop';
+    }
+    return 'ok';
+  });
+  expect(result).toBe('ok');
+});

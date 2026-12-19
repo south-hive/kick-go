@@ -177,8 +177,11 @@ export function rooms({ modal, menu, unlock, begin, version, onTick, onPause, on
     pause() {
       send({ type: 'pause' })
     },
-    keys(held, hit) {
-      if (previous !== held || hit) send({ type: 'keys', held, hit })
+    keys(held, hit, prediction) {
+      if (previous !== held || hit) {
+        const seq = prediction.send(held, hit, performance.now())
+        send({ type: 'keys', held, hit, seq })
+      }
       previous = held
     },
   }

@@ -1,7 +1,8 @@
 import { soundtrack } from './music.js'
 import { rooms, invitation } from './online.js'
+import { Prediction } from './prediction.js'
 import { sky } from './space.js'
-import { setupBoards, draw, side, score } from './draw.js'
+import { setupBoards, draw, side, score, rememberNotice } from './draw.js'
 const $ = (id) => document.getElementById(id)
 sky()
 addEventListener('resize', sky)
@@ -233,10 +234,13 @@ $('settings').onclick = () => {
   }
   settings()
 }
+let prediction = new Prediction()
+let nextOpponentPaint = 0
 let held = new Map(),
   edges = [0, 0],
   pulses = [0, 0]
 function clear() {
+  prediction = new Prediction()
   held.clear()
   edges = [0, 0]
   pulses = [0, 0]
@@ -248,7 +252,8 @@ function allowed() {
 function press(id, i, bit) {
   if (!allowed() || held.has(id)) return
   held.set(id, [i, bit])
-  if (bit & 20) edges[i] |= bit
+  if (net.connected) sendInput(bit)
+  else if (bit & 20) edges[i] |= bit
   else pulses[i] |= bit
 }
 addEventListener('keydown', (e) => {
@@ -296,7 +301,16 @@ addEventListener('keydown', (e) => {
   }
 })
 $('dialog').oncancel = (e) => e.preventDefault()
-addEventListener('keyup', (e) => held.delete(e.code))
+// Send edges immediately, even if a press and release fall between two frames.
+function sendInput(hit) {
+  let mask = 0
+  for (const [, bit] of held.values()) mask |= bit & 11
+  net.keys(mask, hit, prediction)
+}
+function release(id) {
+  if (held.delete(id) && net.connected && allowed()) sendInput(0)
+}
+addEventListener('keyup', (e) => release(e.code))
 for (const el of document.querySelectorAll('[data-key]')) {
   el.onpointerdown = (e) => {
     e.preventDefault()
@@ -308,7 +322,7 @@ for (const el of document.querySelectorAll('[data-key]')) {
     el.onpointerup =
     el.onpointercancel =
       (e) => {
-        held.delete(e.pointerId)
+        release(e.pointerId)
         el.classList.remove('held')
       }
 }
@@ -397,6 +411,7 @@ function begin(record, playback) {
   paused = false
   choice = false
   syncMusic(true)
+  nextOpponentPaint = 0
   match = new api.Orbit(tape.seed, tape.flags, tape.demo)
   state = match.state()
   names = ['1P', tape.flags & 4 ? 'CPU ' + (tape.flags >> 3) : '2P']
@@ -518,12 +533,31 @@ function finish() {
   )
 }
 // Keep recordings in server order. Present the guest's board on the left.
-function renderMatch() {
-  if (net.seat !== 1) return draw(state, names)
+function renderMatch(now) {
+  const seat = net.seat
+  if (seat == null) return draw(state, names)
   const view = state.slice()
-  side(view, 0).set(side(state, 1))
-  side(view, 1).set(side(state, 0))
-  draw(view, [names[1], names[0]])
+  if (seat === 1) {
+    side(view, 0).set(side(state, 1))
+    side(view, 1).set(side(state, 0))
+  }
+  const local = side(view, 0)
+  if (now !== undefined && !local[64]) {
+    const inputs = prediction.forecast(now)
+    const preview = inputs.length && match.preview?.(seat, inputs)
+    if (preview) {
+      const future = side(preview, seat)
+      // Only paint the local field, piece, next pieces and tool cursor.
+      // Scores, attacks, effects, elimination and tape always use confirmed ticks.
+      if (!future[64]) {
+        local.set(future.subarray(0, 38))
+        for (const j of [46, 47, 58, 71]) local[j] = future[j]
+      }
+    }
+  }
+  const both = now === undefined || now >= nextOpponentPaint
+  if (both) nextOpponentPaint = (now ?? performance.now()) + 50
+  draw(view, seat ? [names[1], names[0]] : names, both)
 }
 function transfer(i, holes) {
   if (net.seat === 1) i = 1 - i
@@ -589,6 +623,7 @@ function tick(pair) {
   for (let i = 0; i < 2; i++) {
     const board = side(state, i),
       ev = board[66]
+    if (pair && ev) rememberNotice(i ^ net.seat, board, state[3])
     if (ev & 64 && !state[4] && tape.version === version) {
       const survivor = 1 - i
       $('hint').textContent =
@@ -612,17 +647,15 @@ function tick(pair) {
     $('hint').textContent = side(state, 1)[60]
       ? '한 줄 삭제 · 100점 획득 · 방어 성공'
       : '장애물이 들어오고 판이 한 칸 올라갔습니다.'
-  renderMatch()
+  // Several packets can arrive in one frame. Advance every tick but paint once.
+  if (!pair || paused || state[4]) renderMatch()
   if (state[4] || (tape.demo && state[3] >= 200) || (replay && state[3] >= tape.inputs.length)) finish()
 }
 let prev = 0,
   acc = 0
 function frame(now) {
   if (live && !paused && net.connected) {
-    let mask = 0
-    for (const [, bit] of held.values()) mask |= bit & 11
-    net.keys(mask, edges[0] | pulses[0])
-    edges[0] = pulses[0] = 0
+    renderMatch(now)
   } else if (live && !paused && !choice) {
     acc += Math.min(250, Math.max(0, now - prev))
     while (acc >= 1000 / 60 && live && !paused && !choice) {
@@ -648,12 +681,14 @@ const net = rooms({
   unlock,
   begin,
   version,
-  onTick(t, a, b, result) {
+  onTick(t, a, b, result, ackA, ackB) {
     if (!live || state[3] + 1 !== t) return false
+    prediction.confirm(net.seat ? b : a, net.seat ? ackB : ackA, performance.now())
     tick([a, b])
     return result === state[4]
   },
   onPause() {
+    renderMatch()
     // A late server acknowledgement must not replace a local pause or settings dialog.
     if (!paused) onlinePause()
   },
