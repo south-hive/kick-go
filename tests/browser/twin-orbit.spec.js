@@ -27,8 +27,8 @@ for (const [four,burst] of [[false,false],[true,false],[true,true]]) test('onlin
     await host.goto('/twin-orbit/');
     await expect(host.locator('#tools')).toHaveAttribute('aria-checked', 'false');
     await expect(host.locator('#tools')).toHaveText('꺼짐');
+    if (!four) await host.locator('[data-set="orbit-v4"]').click();
     if (four) {
-      await host.locator('[data-set="tetromino-v1"]').click();
       await host.locator('#tools').click();
       await expect(host.locator('#tools')).toHaveText('켜짐');
     }
@@ -319,7 +319,13 @@ test('stage adapters and effect subscribers cannot alter the deterministic match
 
 test('tetromino bag, four orientations, replay and switching piece sets on a fixed board', async ({page}) => {
   await page.goto('/twin-orbit/');
-  await page.locator('[data-set="tetromino-v1"]').click();
+  const first = page.locator('#pieceSet button').first();
+  await expect(first).toHaveAttribute('data-set', 'tetromino-v1');
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-set="orbit-v4"]').click();
+  await expect(first).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.evaluate(() => localStorage.getItem('orbit.pieceSet'))).toBeNull();
+  await page.evaluate(() => localStorage.setItem('orbit.pieceSet', JSON.stringify('orbit-v4')));
   await page.reload();
   await expect(page.locator('[data-set="tetromino-v1"]')).toHaveAttribute('aria-pressed','true');
   const data = await page.evaluate(async () => {

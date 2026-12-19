@@ -550,25 +550,19 @@ async function load() {
     })
     const engine = await import('./engine.js?burst=1')
     await engine.default()
-    const saved = get('pieceSet', rules.id)
-    for (const set of rules.sets) {
+    // Display order is independent of the shape offsets in the engine.
+    const choices = [...rules.sets].sort((a, b) =>
+      Number(b.id === 'tetromino-v1') - Number(a.id === 'tetromino-v1'))
+    for (const set of choices) {
       const button = document.createElement('button')
       button.dataset.set = set.id
       button.innerHTML =
         '<i aria-hidden="true"></i><span>' + set.label + ' ' + set.shapes.length + '종</span>'
       $('pieceSet').append(button)
     }
-    group(
-      'pieceSet',
-      Math.max(
-        0,
-        rules.sets.findIndex((s) => s.id === saved),
-      ),
-      (i) => {
-        selectedSet = setForFlags(rules.sets[i].flag)
-        save('pieceSet', selectedSet.id)
-      },
-    )
+    group('pieceSet', 0, (i) => {
+      selectedSet = setForFlags(choices[i].flag)
+    })
     api = engine
     $('bookOpen').disabled = false
     $('start').disabled = false
