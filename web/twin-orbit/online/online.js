@@ -1,5 +1,5 @@
 import { serverUrl, playerNames } from './records.js?records=1'
-import { setForFlags } from '../game/rules.js?burst=1'
+import { goalFor, ROOM_FLAGS, setForFlags } from '../game/rules.js?burst=1'
 import { Clock, Timeline } from './timeline.js?sync=2'
 const $ = (id) => document.getElementById(id)
 const valid = /^[0-9A-F]{6}$/
@@ -147,6 +147,7 @@ export function rooms({
         set.rows +
         ' · ' +
         (flags & 256 ? '모아치기' : flags & 1 ? '공방전' : '나란히') +
+        (goalFor(flags) ? ' · ' + goalFor(flags).label : '') +
         ' · 도구 ' +
         (flags & 2 ? '켜짐' : '꺼짐') +
         ' · 시드 ' +
@@ -205,6 +206,7 @@ export function rooms({
         timeline: timelineVersion,
         rebase: 1,
         burst: 1,
+        goals: 1,
       })
     }
     ws.onclose = (event) => {
@@ -235,7 +237,7 @@ export function rooms({
         case 'room':
           if (
             m.ruleset !== setForFlags(m.flags).id ||
-            (request.type === 'create' && (m.flags & 323) !== (request.flags & 323))
+            (request.type === 'create' && (m.flags & ROOM_FLAGS) !== (request.flags & ROOM_FLAGS))
           )
             return fail('경기 규칙이 다릅니다. 새로고침해 주세요.')
           if (!valid.test(m.code) || !Number.isInteger(m.seed)) return fail(unavailable)

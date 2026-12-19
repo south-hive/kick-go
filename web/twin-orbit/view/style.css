@@ -791,23 +791,6 @@ article {
   background: none;
   border: 0;
 }
-.flying {
-  position: fixed;
-  display: flex;
-  gap: 2px;
-  pointer-events: none;
-  z-index: 4;
-  filter: drop-shadow(0 0 9px #ffc562);
-}
-.flying i {
-  width: 10px;
-  height: 10px;
-  border: 1px solid #fff2b3;
-  background: #ffbd68;
-}
-.flying .hole {
-  background: linear-gradient(135deg, #101936 40%, #ffe680 45% 55%, #101936 60%);
-}
 @media (max-width: 700px) {
   .setup section:first-child {
     grid-template-columns: 72px 1fr;

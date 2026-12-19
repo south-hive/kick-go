@@ -1,37 +1,12 @@
-const $ = (id) => document.getElementById(id)
-export function transfer(i, holes, duration, columns) {
-  const from = $('p' + i)
-    .querySelector('.board')
-    .getBoundingClientRect()
-  const to = $('p' + (1 - i))
-    .querySelector('.incoming')
-    .getBoundingClientRect()
-  const strip = document.createElement('div')
-  strip.className = 'flying'
-  for (let x = 0; x < columns; x++) {
-    const tile = document.createElement('i')
-    if (holes & (1 << x)) tile.className = 'hole'
-    strip.append(tile)
-  }
-  document.body.append(strip)
-  const start = from.left + from.width / 2 - 6 * columns,
-    end = to.left + to.width / 2 - 6 * columns
-  strip.style.left = start + 'px'
-  strip.style.top = from.bottom - 30 + 'px'
-  const anim = strip.animate(
-    [
-      { transform: 'translate(0,0) scale(1.4)' },
-      { transform: 'translate(' + (end - start) + 'px,' + (to.top - from.bottom + 66) + 'px) scale(.84)' },
-    ],
-    { duration, easing: 'ease-in-out' },
-  )
-  anim.onfinish = () => strip.remove()
-}
+import { flightLayer, reconcile } from './flight.js'
+import { side } from './view-model.js?burst=1'
+const $ = id => document.getElementById(id)
 
 // A new match gets new queues. They describe in-flight visuals only.
-export function attachEffects(on, { seat, clock, rate, names, play, showSurvivor, notice, columns }) {
-  let until = 0
-  const deliveries = [[], []]
+export function attachEffects(on, { seat, rate, names, play, showSurvivor, notice, columns }) {
+  const flights = [[], []]
+  const impacts = [-Infinity, -Infinity]
+  const paint = flightLayer(seat, columns, rate)
   on('board', ({ player, flags, tick }) => {
     notice(player ^ seat, flags, tick)
     play(flags & 2 ? 880 : flags & 32 ? 660 : flags & 4 ? 86 : 165)
@@ -45,20 +20,26 @@ export function attachEffects(on, { seat, clock, rate, names, play, showSurvivor
         ' 경기 계속' +
         (bonus ? ' · 생존 보너스 +' + bonus + '점' : '')
   })
-  on('attack', ({ player, holes, count = 1, delay, tick, due }) => {
-    if (delay) deliveries[1 - player].push(due)
-    const left = due - (clock() ?? tick)
-    until = tick + 45
-    const from = player ^ seat
-    $('transfer').textContent = (from ? '◀' : '▶') + (count > 1 ? ' ×' + count : '')
-    transfer(from, holes, delay ? (Math.max(1, left) * 1000) / rate : 650, columns)
+  on('attack', event => {
+    const target = 1 - event.player
+    if (event.delay) flights[target].push({ ...event })
+    else impacts[target] = event.tick
   })
-  return (time) => {
-    if (until && time >= until) {
-      $('transfer').textContent = ''
-      until = 0
+  return (time, state) => {
+    for (const i of [0, 1]) {
+      const queue = flights[i]
+      const board = side(state, i)
+      if (board[64]) queue.length = 0
+      if (!queue.length) continue
+      // A burst can intercept any number of rows before their arrival.
+      // Use the authoritative in-flight count before projecting the local clock.
+      if (queue[0].due <= time && !(board[118] && !board[119] && !board[45])) {
+        impacts[i] = queue[0].due
+      }
+      reconcile(queue, state[3], board[119])
+      reconcile(queue, time)
     }
-    for (const queue of deliveries) while (queue.length && queue[0] <= time) queue.shift()
-    return deliveries
+    paint(flights, time, impacts)
+    return flights.map(queue => queue.map(row => row.due))
   }
 }

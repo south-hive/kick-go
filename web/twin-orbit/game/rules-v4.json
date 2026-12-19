@@ -19,6 +19,8 @@
       ]
     }
   ],
+  "goals": { "lines": [20, 40, 100], "points": [3000, 5000, 10000] },
+  "localFlight": 60,
   "modes": [
     { "id": "battle", "label": "공방전", "attack": true },
     { "id": "parallel", "label": "나란히", "attack": false },

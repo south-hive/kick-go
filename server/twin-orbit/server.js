@@ -134,8 +134,9 @@ function attachTwinOrbit(server, records = connectStore()) {
       if (m.version !== rules.version) return p.close(1008, 'version')
       if (
         m.type === 'create' &&
-        Number.isInteger(m.flags) &&
-        [0, 1, 2, 3, burstFlag + 1, burstFlag + 3].includes(m.flags - set.flag) &&
+        Number.isInteger(m.flags) && m.flags >= 0 && m.flags < (7 << 9) &&
+        (m.flags < 512 || m.goals === 1) &&
+        [0, 1, 2, 3, burstFlag + 1, burstFlag + 3].includes((m.flags & 511) - set.flag) &&
         Number.isInteger(m.seed) &&
         m.seed >>> 0 === m.seed
       ) {
@@ -151,7 +152,8 @@ function attachTwinOrbit(server, records = connectStore()) {
           send(p, { type: 'unavailable' })
           return p.close()
         }
-        if (((target.flags & burstFlag) && m.burst !== 1) ||
+        if (((target.flags & (7 << 9)) && m.goals !== 1) ||
+            ((target.flags & burstFlag) && m.burst !== 1) ||
             (target.ruleset !== rules.id && !(Array.isArray(m.sets) && m.sets.includes(target.ruleset)))) {
           send(p, {type: 'unsupported'})
           return p.close()

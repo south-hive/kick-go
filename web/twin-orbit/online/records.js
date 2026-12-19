@@ -1,9 +1,10 @@
+import { goalFor } from '../game/rules.js?burst=1'
 // Personal match book. Identity is separate from names, recorded inputs and invitations.
 const $ = id => document.getElementById(id)
 const clean = value => [...String(value || '').replace(/[\p{Cc}\p{Cf}<>]/gu, '').trim()].slice(0,16).join('')
 const modes = ['공방전','나란히','모아치기']
 const mode = flags => flags & 256 ? 2 : flags & 1 ? 0 : 1
-const label = flags => (flags & 64 ? '7종' : '6종') + ' · ' + modes[mode(flags)]
+const label = flags => (flags & 64 ? '7종' : '6종') + ' · ' + modes[mode(flags)] + (goalFor(flags) ? ' · ' + goalFor(flags).label : '')
 const outcome = (winner, seat) => winner === 3 ? 'D' : winner === seat + 1 ? 'W' : 'L'
 const resultName = {W:'승',D:'무',L:'패'}
 const points = n => BigInt(n).toLocaleString()
@@ -194,13 +195,17 @@ export function createRecords({modal, get, save, replay}) {
       element('strong',resultName[code],entry,'outcome '+code)
       const line=element('div','',entry)
       element('b',d.names[i]+'  vs  '+d.names[1-i],line)
-      element('div',points(d.scores[i])+'  :  '+points(d.scores[1-i]),line,'duelScore')
+      const lineRace = goalFor(d.flags)?.lines
+      const value = k => lineRace ? d.lines[k] + '줄' : points(d.scores[k])
+      element('div',value(i)+'  :  '+value(1-i),line,'duelScore')
       const date=new Date(row.time).toLocaleString('ko-KR',{dateStyle:'short',timeStyle:'short'})
       element('div',date+' · '+label(d.flags),line)
       const info=element('details','',line)
       element('summary','경기 정보',info)
       element('div',d.lines[i]+'줄 / '+d.lines[1-i]+'줄 · '+Math.floor(d.ticks/60)+'초',info)
-      element('div','생존 보너스 '+d.bonuses[i]+' / '+d.bonuses[1-i]+' · 도구 '+(d.flags&2?'켜짐':'꺼짐'),info)
+      const detail = goalFor(d.flags) ? '점수 ' + points(d.scores[i]) + ' / ' + points(d.scores[1-i])
+        : '생존 보너스 '+d.bonuses[i]+' / '+d.bonuses[1-i]
+      element('div',detail+' · 도구 '+(d.flags&2?'켜짐':'꺼짐'),info)
       element('div','시드 '+d.seed,info)
       const play=button(row.playable?'▶ 재생':'기록만',entry,()=>watch(row,play))
       play.disabled=!row.playable

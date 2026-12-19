@@ -3,7 +3,8 @@ import { rooms, invitation } from '../online/online.js?records=1'
 import { Prediction } from '../online/prediction.js'
 import { setupBoards, draw, rememberNotice } from '../view/draw.js?burst=1'
 import { side, resultView, matchView } from '../view/view-model.js?burst=1'
-import { loadRules, rulesFor, setForFlags, nextSeed, ruleFlags } from '../game/rules.js?burst=1'
+import { setupRace } from '../view/race.js'
+import { goalFor, ROOM_FLAGS, loadRules, rulesFor, setForFlags, nextSeed, ruleFlags } from '../game/rules.js?burst=1'
 import { attachEffects } from '../view/effects.js?burst=1'
 import { createPresentation } from '../stages/presentation.js?shuffle=1'
 import { connectControls } from '../input/controls.js?burst=1'
@@ -57,6 +58,7 @@ const presentation = createPresentation({
   },
 })
 const syncMusic = presentation.music
+let goal = 0, drawRace
 function group(id, initial, fn) {
   const buttons = [...$(id).children]
   function pick(i) {
@@ -114,7 +116,7 @@ function modal(html, buttons) {
 $('how').disabled = true
 $('how').onclick = () =>
   modal(
-    `<h2>게임 방법</h2><p>두 규칙 모두 10×20 판을 사용합니다. 쌍궤도는 크기가 다른 6종, 테트로미노는 네 칸짜리 7종입니다. 조각은 종류별로 하나씩 섞어 뽑습니다. 온라인은 방장이 선택합니다. 공격 시연은 쌍궤도 규칙입니다.</p><p>기본 공방전은 한 번에 <em>두 줄 이상</em>을 지우면 마지막 조각이 메운 열을 비워 상대에게 한 줄을 보냅니다. 예고의 빗금이 빈칸입니다. 온라인에서 비행 시간이 표시되면 공격이 도착한 뒤부터 적용됩니다. 다음 일반 조각으로 한 줄을 지우면 가장 오래된 예고 하나를 막습니다.</p><p><em>모아치기</em>에서는 완성한 줄이 남아 공간을 차지합니다. F로 한꺼번에 터뜨리세요. 한 기기 2P는 오른쪽 Shift, 휴대폰은 터뜨리기 버튼입니다. 즉시 낙하와 동시에 누르면 마지막 조각도 포함합니다.</p><p>한 줄은 방어만, 두 줄부터는 모은 줄보다 한 줄 적게 공격합니다. 대기와 비행 중인 공격을 먼저 상쇄하고 남은 줄은 역공합니다. 네 줄을 터뜨려 두 줄을 막으면 한 줄을 돌려보냅니다. 세 줄부터 주의, 여섯 줄부터 위험입니다.</p><p>도구는 기본으로 꺼져 있습니다. 메뉴에서 켜면 일반 조각으로 ${rules.toolLines}줄을 지울 때마다 도구가 등장합니다. 좌우로 겨냥하고 회전으로 메움과 절삭을 바꾼 뒤 즉시 낙하로 확정하세요. 제한 시간은 ${rules.toolTicks / rules.tickRate}초입니다. 도구로는 점수나 방어를 얻지 못합니다.</p><p>일반 점수는 ${rules.scoreUnit} × 삭제 줄 수²입니다. 두 판이 모두 끝나면 합계가 높은 쪽이 이깁니다. 공방전에서 혼자 남으면 ${rules.survivalBonus}점을 한 번 받고 계속 플레이합니다. 이미 도착한 예고는 남습니다. 나란히는 공격과 보너스가 없습니다.</p><p>` +
+    `<h2>게임 방법</h2><p>두 규칙 모두 10×20 판을 사용합니다. 쌍궤도는 크기가 다른 6종, 테트로미노는 네 칸짜리 7종입니다. 조각은 종류별로 하나씩 섞어 뽑습니다. 온라인은 방장이 선택합니다. 공격 시연은 쌍궤도 규칙입니다.</p><p>기본 공방전은 한 번에 <em>두 줄 이상</em>을 지우면 마지막 조각이 메운 열을 비워 상대에게 한 줄을 보냅니다. 예고의 빗금이 빈칸입니다. 착탄까지 남은 시간과 첫 줄의 빈칸을 확인하세요. 도착한 뒤부터 방어할 수 있습니다. 다음 일반 조각으로 한 줄을 지우면 가장 오래된 예고 하나를 막습니다.</p><p><em>모아치기</em>에서는 완성한 줄이 남아 공간을 차지합니다. F로 한꺼번에 터뜨리세요. 한 기기 2P는 오른쪽 Shift, 휴대폰은 터뜨리기 버튼입니다. 즉시 낙하와 동시에 누르면 마지막 조각도 포함합니다.</p><p>한 줄은 방어만, 두 줄부터는 모은 줄보다 한 줄 적게 공격합니다. 대기와 비행 중인 공격을 먼저 상쇄하고 남은 줄은 역공합니다. 네 줄을 터뜨려 두 줄을 막으면 한 줄을 돌려보냅니다. 세 줄부터 주의, 여섯 줄부터 위험입니다.</p><p>도구는 기본으로 꺼져 있습니다. 메뉴에서 켜면 일반 조각으로 ${rules.toolLines}줄을 지울 때마다 도구가 등장합니다. 좌우로 겨냥하고 회전으로 메움과 절삭을 바꾼 뒤 즉시 낙하로 확정하세요. 제한 시간은 ${rules.toolTicks / rules.tickRate}초입니다. 도구로는 점수나 방어를 얻지 못합니다.</p><p>일반 점수는 ${rules.scoreUnit} × 삭제 줄 수²입니다. <em>최종 점수</em>에서는 두 판이 모두 끝나면 합계가 높은 쪽이 이깁니다. 공방전에서 혼자 남으면 ${rules.survivalBonus}점을 한 번 받고 계속 플레이합니다. 이미 도착한 예고는 남습니다. 나란히는 공격과 보너스가 없습니다.</p><p><em>줄 수 경쟁 · 점수 경쟁</em>은 목표를 먼저 달성하면 승리합니다. 동시 달성 또는 양쪽 모두 목표 미달이면 무승부입니다. 먼저 탈락한 판은 멈추고 상대는 계속합니다. 생존 보너스는 없습니다.</p><p>` +
       controls() +
       '</p>',
     [
@@ -244,7 +246,7 @@ function restart() {
   if (tape.online) {
     menu()
     $('online').click()
-    net.choose(nextSeed(tape.seed), tape.flags & 323)
+    net.choose(nextSeed(tape.seed), tape.flags & ROOM_FLAGS)
     return
   }
   begin(
@@ -260,19 +262,19 @@ function restart() {
   )
 }
 function demo() {
-  begin({ version: rules.version, seed: 6, flags: 27, demo: true, inputs: [], defend: undefined }, false)
+  begin({ version: rules.version, seed: 6, flags: 27 | (42 << 16), demo: true, inputs: [], defend: undefined }, false)
 }
 function start() {
   const value = $('seed').value.trim()
   const seed = value === '' ? nextSeed(previousSeed) : Number(value) >>> 0
   $('seed').value = ''
   const mode = selectedSet.modes[modeIndex]
-  if (online) return net.choose(seed, ruleFlags(selectedSet, mode, tools), invitation())
+  if (online) return net.choose(seed, ruleFlags(selectedSet, mode, tools, false, 0, goal), invitation())
   begin(
     {
       version: rules.version,
       seed,
-      flags: ruleFlags(selectedSet, mode, tools, cpu, level),
+      flags: ruleFlags(selectedSet, mode, tools, cpu, level, goal) | (mode.attack ? rules.localFlight << 16 : 0),
       demo: false,
       inputs: [],
     },
@@ -309,9 +311,9 @@ function begin(record, playback) {
   state = match.snapshot
   names = playerNames(tape.names, tape.flags & 4 ? 'CPU ' + ((tape.flags >> 3) & 7) : '')
   if (net.connected) names[net.seat] += ' (나)'
+  drawRace = setupRace(goalFor(tape.flags), net.seat ?? 0)
   activeEffects = attachEffects(match.on, {
     seat: net.seat ?? 0,
-    clock: () => net.timeline?.local,
     rate: rules.tickRate,
     columns: rules.columns,
     names,
@@ -332,8 +334,7 @@ function begin(record, playback) {
     (replay ? '재생 · ' : '') +
     (tape.demo ? '공격 시연' : rules.modes.find((m) => rules.manual ? m.id === 'burst' : !m.flag && m.attack === Boolean(tape.flags & 1)).label)
   const travel = tape.flags >>> 16
-  if (travel && tape.flags & 1) $('modeName').textContent += ' · 비행 ' + travel + '틱'
-  $('modeName').title = rules.label + ' · ' + rules.columns + '×' + rules.rows
+  $('modeName').title = rules.label + ' · ' + rules.columns + '×' + rules.rows + (travel && tape.flags & 1 ? ' · 비행 ' + travel + '틱' : '')
   $('seedName').textContent = '시드 ' + tape.seed
   $('hint').textContent = tape.demo
     ? '1P 꺾쇠가 두 줄을 완성합니다.'
@@ -432,7 +433,8 @@ function renderMatch(now) {
         : prediction.forecast(now ?? performance.now())
   const preview = inputs?.length ? match.preview?.(seat, inputs) : null
   const clock = timeline?.local ?? state[3]
-  const deliveries = activeEffects(clock)
+  drawRace(state)
+  const deliveries = activeEffects(clock, state)
   presentation.advance(clock)
   draw(
     matchView({
@@ -562,6 +564,17 @@ async function load() {
     }
     group('pieceSet', 0, (i) => {
       selectedSet = setForFlags(choices[i].flag)
+    })
+    group('goal', 0, (i) => {
+      $('targets').hidden = $('targetLabel').hidden = !i
+      goal = 0
+      if (!i) return
+      const lines = i === 1
+      const targets = lines ? rules.goals.lines : rules.goals.points
+      targets.forEach((n, j) => {
+        $('targets').children[j].textContent = n.toLocaleString('ko-KR') + (lines ? '줄' : '점')
+      })
+      group('targets', 0, (j) => { goal = (lines ? 1 : 4) + j })
     })
     api = engine
     $('bookOpen').disabled = false

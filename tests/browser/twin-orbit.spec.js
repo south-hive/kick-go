@@ -32,7 +32,11 @@ for (const [four,burst] of [[false,false],[true,false],[true,true]]) test('onlin
       await host.locator('#tools').click();
       await expect(host.locator('#tools')).toHaveText('켜짐');
     }
-    if (burst) await host.locator('#burstMode').click();
+    if (burst) {
+      await host.locator('#burstMode').click();
+      await host.locator('#goal button').nth(1).click();
+      await host.locator('#targets button').nth(1).click();
+    }
     await host.locator('#online').click();
     await host.locator('#start').click();
     await host.locator('#createRoom').click();
@@ -46,7 +50,10 @@ for (const [four,burst] of [[false,false],[true,false],[true,true]]) test('onlin
     await guest.locator('#joinRoom').click();
     await both(page => expect(page.locator('#content')).toContainText(four ? '도구 켜짐' : '도구 꺼짐'));
     if (four) await both(page => expect(page.locator('#content')).toContainText('테트로미노 10×20'));
-    if (burst) await both(page => expect(page.locator('#content')).toContainText('모아치기'));
+    if (burst) {
+      await both(page => expect(page.locator('#content')).toContainText('모아치기'));
+      await both(page => expect(page.locator('#content')).toContainText('40줄 선착순'));
+    }
     await both(page => page.locator('#ready').click());
     await both(page => expect(page.locator('#game')).toBeVisible());
     const opening = await host.locator('#stageName').innerText();
@@ -84,6 +91,7 @@ for (const [four,burst] of [[false,false],[true,false],[true,true]]) test('onlin
     expect(a.flags & 64).toBe(four ? 64 : 0);
     expect(a.flags & 2).toBe(four ? 2 : 0);
     expect(a.flags & 256).toBe(burst ? 256 : 0);
+    expect((a.flags >>> 9) & 7).toBe(burst ? 2 : 0);
     if (burst) {
       expect(a.inputs.some(k => k & 32)).toBe(true);
       expect(a.inputs.some(k => k & (32 << 8))).toBe(true);
@@ -91,7 +99,10 @@ for (const [four,burst] of [[false,false],[true,false],[true,true]]) test('onlin
     expect(a).not.toHaveProperty('theme');
     await both(page => page.locator('#rematch').click());
     await both(page => expect(page.locator('dialog')).toBeHidden());
-    if (burst) await both(page => expect(page.locator('#modeName')).toContainText('모아치기'));
+    if (burst) {
+      await both(page => expect(page.locator('#modeName')).toContainText('모아치기'));
+      await both(page => expect(page.locator('#p0 .distance')).toContainText('40줄'));
+    }
     const seeds = await both(page => page.locator('#seedName').textContent());
     expect(seeds[0]).toBe(seeds[1]);
     expect(seeds[0]).not.toBe('시드 ' + a.seed);

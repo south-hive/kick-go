@@ -1,3 +1,4 @@
+import { goalFor } from '../game/rules.js?burst=1'
 // Pure projections. No DOM, storage, timers or network access.
 export function side(s, i) {
   return s.subarray(6 + i * s[5], 6 + (i + 1) * s[5])
@@ -36,6 +37,22 @@ export function resultView(state, names, tape) {
   let v = state[4]
   if (tape.version === 2 && !v) v = totals[0] === totals[1] ? 3 : totals[0] > totals[1] ? 1 : 2
   let title = v === 3 ? '무승부' : names[v - 1] + ' 승리'
+  const goal = goalFor(tape.flags)
+  if (goal) {
+    const values = [a, b].map(board => goal.lines ? board[60] : score(board))
+    const finish = v === 3
+      ? (values.every(value => value >= goal.target) ? '두 선수 동시 달성' : '두 선수 모두 목표 미달')
+      : names[v - 1] + ' 목표 달성'
+    return {
+      title,
+      reason: goal.label + ' · ' + finish + ' · ' + (state[3] / 60).toFixed(2) + '초',
+      rows: [
+        ['삭제한 줄', a[60], b[60]],
+        ['남은 ' + (goal.lines ? '줄' : '점수'), ...values.map(value => Math.max(0, goal.target - Number(value)))],
+        ['점수', ...totals],
+      ],
+    }
+  }
   let reason =
     (tape.flags & 1
       ? !a[63] && !b[63]
@@ -97,13 +114,13 @@ export function matchView({
   const arrivals = [0, 1].map((i) => {
     if (rules.manual) {
       const b = side(view, i)
-      return b[119] ? '접근 ' + b[119] + '줄 · ' + (b[120] / rules.tickRate).toFixed(1) + '초' : ''
+      return b[119] ? '접근 ' + b[119] + '줄 · ' + (Math.ceil(10 * b[120] / rules.tickRate) / 10).toFixed(1) + '초' : ''
     }
     const queue = deliveries[i ^ (seat ?? 0)]
     const index = queue.findIndex((t) => t > clock)
     if (index < 0) return ''
     airborne[i] = queue.length - index
-    const seconds = ((queue[index] - clock) / rules.tickRate).toFixed(1)
+    const seconds = (Math.ceil((queue[index] - clock) * 10 / rules.tickRate) / 10).toFixed(1)
     return '접근 ' + (queue.length - index) + '줄 · ' + seconds + '초'
   })
   return { state: view, names: seat ? [names[1], names[0]] : names, both, clock, waiting, arrivals, airborne, rules }
