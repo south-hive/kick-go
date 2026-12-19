@@ -47,13 +47,47 @@ export const options = {
   blocks: { arcade: '클래식', ice: '크리스털', neon: '네온' },
   music: Object.fromEntries(Object.entries(tracks).map(([id, track]) => [id, track.title])),
 }
-export function stageAt(tick, rate, overrides = {}) {
+
+// Keep the soundtrack's random stream separate from piece and opponent RNG.
+// Cache each bag so preloading or rewinding cannot change the next selection.
+function stageOrder(seed, initialSky) {
+  let state = seed >>> 0
+  const bags = []
+  const first = stages.findIndex((s) => s.sky === initialSky)
+  function pick(count) {
+    // Mulberry32, including seed zero.
+    state = (state + 0x6d2b79f5) >>> 0
+    let t = Math.imul(state ^ (state >>> 15), state | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return Math.floor((((t ^ (t >>> 14)) >>> 0) * count) / 4294967296)
+  }
+  return (round) => {
+    while (bags.length <= round) {
+      const order = stages.map((_, i) => i)
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = pick(i + 1)
+        ;[order[i], order[j]] = [order[j], order[i]]
+      }
+      if (!bags.length && first >= 0) {
+        const pos = order.indexOf(first)
+        ;[order[0], order[pos]] = [order[pos], order[0]]
+      } else if (order.length > 1 && order[0] === bags.at(-1)?.at(-1)) {
+        const pos = 1 + pick(order.length - 1)
+        ;[order[0], order[pos]] = [order[pos], order[0]]
+      }
+      bags.push(order)
+    }
+    return bags[round]
+  }
+}
+
+export function stageAt(tick, rate, overrides = {}, orderAt = stageOrder(0)) {
   const lengths = stages.map((s) => Math.round(s.seconds * rate))
   const cycle = lengths.reduce((sum, length) => sum + length, 0)
   let elapsed = tick % cycle
-  const index = lengths.findIndex((length) => {
-    if (elapsed < length) return true
-    elapsed -= length
+  const index = orderAt(Math.floor(tick / cycle)).find((id) => {
+    if (elapsed < lengths[id]) return true
+    elapsed -= lengths[id]
     return false
   })
   const scene = { ...stages[index], index }
@@ -77,7 +111,7 @@ export function createStageDirector({
   onError = console.error,
 }) {
   const user = { ...preferences }
-  let rate, tick, offset, current, prepared
+  let rate, tick, offset, current, prepared, orderAt
   function notify(adapter, ...args) {
     try {
       adapter(...args)
@@ -88,7 +122,7 @@ export function createStageDirector({
   function update(reset = false) {
     prepared = false
     const previous = current
-    current = Object.freeze(stageAt(tick + offset, rate, user))
+    current = Object.freeze(stageAt(tick + offset, rate, user, orderAt))
     if (previous?.sky !== current.sky) notify(sky, current.sky)
     if (previous?.blocks !== current.blocks) notify(blocks, current.blocks)
     if (reset || previous?.music !== current.music) notify(music, current.music, reset)
@@ -101,14 +135,11 @@ export function createStageDirector({
     get preferences() {
       return { ...user }
     },
-    begin(ticksPerSecond) {
+    begin(ticksPerSecond, seed) {
       rate = ticksPerSecond
-      tick = 0
-      const first = Math.max(
-        0,
-        stages.findIndex((s) => s.sky === initialSky),
-      )
-      offset = stages.slice(0, first).reduce((n, s) => n + Math.round(s.seconds * rate), 0)
+      tick = offset = 0
+      // The menu has no match seed. Keep its original backdrop until play starts.
+      orderAt = stageOrder(seed, initialSky ?? (seed === undefined ? 'sunset' : undefined))
       update(true)
     },
     advance(time) {
@@ -116,7 +147,7 @@ export function createStageDirector({
       tick = time
       if (change) update()
       if (preload && !prepared && current.nextTick - tick - offset <= rate * 6) {
-        const next = stageAt(current.nextTick, rate, user)
+        const next = stageAt(current.nextTick, rate, user, orderAt)
         if (next.music !== current.music) notify(preload, next.music)
         prepared = true
       }

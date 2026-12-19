@@ -1,4 +1,4 @@
-import { createStageDirector, options, tracks, durationText } from './stages.js?race=1'
+import { createStageDirector, options, tracks, durationText } from './stages.js?shuffle=1'
 import { sky } from './space.js?race=1'
 import { soundtrack, prepareTrack } from './music.js?race=1'
 
@@ -77,7 +77,7 @@ export function createPresentation({ preferences, save, getAudio, isAudible, rep
         '</p>' +
         '<details class="themes"><summary>스테이지 설정</summary><div>' +
         rows.join('') +
-        '</div><small>자동은 한 곡마다 전환합니다.　<a style="color:var(--mint)" href="./listen.html?track=' +
+        '</div><small>자동은 다섯 곡을 한 번씩 듣고 다시 섞습니다.　<a style="color:var(--mint)" href="./listen.html?track=' +
         director.scene.music +
         '" target="_blank" rel="noopener">다섯 곡 듣기 ↗</a></small></details>'
       )

@@ -5,7 +5,7 @@ import { setupBoards, draw, rememberNotice } from './draw.js?burst=1'
 import { side, resultView, matchView } from './view-model.js?burst=1'
 import { loadRules, rulesFor, setForFlags, nextSeed, ruleFlags } from './rules.js?burst=1'
 import { attachEffects } from './effects.js?burst=1'
-import { createPresentation } from './presentation.js?race=1'
+import { createPresentation } from './presentation.js?shuffle=1'
 import { connectControls } from './controls.js?burst=1'
 import { getAudio, unlock, sound } from './audio.js'
 import { keyProfiles, createInput } from './input.js?burst=1'
@@ -302,7 +302,7 @@ function begin(record, playback) {
   live = true
   paused = false
   choice = false
-  presentation.begin(rules.tickRate)
+  presentation.begin(rules.tickRate, tape.seed)
   nextOpponentPaint = 0
   setupBoards(api.shape, rules)
   match = createMatch(api.Orbit, tape, replay)

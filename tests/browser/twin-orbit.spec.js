@@ -49,9 +49,11 @@ for (const [four,burst] of [[false,false],[true,false],[true,true]]) test('onlin
     if (burst) await both(page => expect(page.locator('#content')).toContainText('모아치기'));
     await both(page => page.locator('#ready').click());
     await both(page => expect(page.locator('#game')).toBeVisible());
+    const opening = await host.locator('#stageName').innerText();
+    await expect(guest.locator('#stageName')).toHaveText(opening);
     await guest.locator('#stageName').tap();
-    await expect(guest.locator('#stageName')).toContainText('오로라');
-    await expect(host.locator('#stageName')).toContainText('노을');
+    await expect(guest.locator('#stageName')).not.toHaveText(opening);
+    await expect(host.locator('#stageName')).toHaveText(opening);
     await both(page => expect(page.locator('dialog')).toBeHidden());
     if (burst) {
       await expect(guest.locator('#detonate')).toBeVisible();
@@ -242,24 +244,16 @@ test('live stage changes switch three independent channels, preserve preferences
   const snapshot = () => page.evaluate(() => ['#space', '#p0 .info canvas'].map(
     selector => document.querySelector(selector).toDataURL()));
   const song = () => page.evaluate(() => window.tracks.at(-1));
-  await expect.poll(song).toBe(91.2);
-  const start = await snapshot();
-  await page.locator('#stageName').click();
-  await expect.poll(song).toBe(92.16);
-  const second = await snapshot();
-  expect(second[0] !== start[0] && second[1] !== start[1]).toBe(true);
-  await page.locator('#stageName').click();
-  await expect.poll(song).toBe(91.39);
-  await expect(page.locator('#stageName')).toContainText('붉은 달');
-  await page.locator('#stageName').click();
-  await expect.poll(song).toBeCloseTo(105, 0);
-  await expect(page.locator('#stageName')).toContainText('해안 드라이브');
-  const coast = await snapshot();
-  await page.locator('#stageName').click();
-  await expect.poll(song).toBeCloseTo(99.245, 0);
-  await expect(page.locator('#stageName')).toContainText('심야 서킷');
-  const night = await snapshot();
-  expect(new Set([start[0], second[0], coast[0], night[0]]).size).toBe(4);
+  const scenes = [];
+  for (const [name, seconds] of [['심야 서킷', 99.245], ['붉은 달', 91.39], ['해안 드라이브', 105],
+      ['노을 궤도', 91.2], ['오로라 항로', 92.16]]) {
+    if (scenes.length) await page.locator('#stageName').click();
+    await expect(page.locator('#stageName')).toContainText(name);
+    await expect.poll(song).toBeCloseTo(seconds, 1);
+    scenes.push(await snapshot());
+  }
+  expect(new Set(scenes.map(([sky]) => sky)).size).toBe(5);
+  expect(new Set(scenes.map(([,blocks]) => blocks)).size).toBe(3);
   await expect(page.locator('#seedName')).toHaveText('시드 0');
   await expect(page.locator('#clock')).not.toHaveText('00:00');
   await page.locator('#settings').click();
@@ -270,7 +264,7 @@ test('live stage changes switch three independent channels, preserve preferences
   await expect.poll(song).toBe(91.2);
   await page.locator('#stageName').click();
   const pinned = await snapshot();
-  expect(pinned[0] === start[0] && pinned[1] === second[1]).toBe(true);
+  expect(pinned[0] === scenes[3][0] && pinned[1] === scenes[4][1]).toBe(true);
   await page.locator('#pause').click();
   await page.locator('#restart').click();
   await expect(page.locator('#seedName')).not.toHaveText('시드 0');
@@ -295,8 +289,8 @@ test('stage adapters and effect subscribers cannot alter the deterministic match
       sky: () => { throw Error('sky'); }, music: () => {}, blocks: () => {},
       label: s => scenes.push(s.index), onError: e => errors.push(e.message)
     });
-    director.begin(60);
-    for (const tick of [1, 5471, 5472, 11001, 11002, 16485, 16486, 22785, 22786, 28740, 28741]) director.advance(tick);
+    director.begin(60, 0);
+    for (const tick of [1, 5954, 5955, 11438, 11439, 17738, 17739, 23210, 23211, 28740, 28741]) director.advance(tick);
     const tape = {version: 4, seed: 6, demo: true, flags: 27, defend: true, inputs: []};
     const match = createMatch(Orbit, tape, false, e => errors.push(e.message));
     const reference = new Orbit(6, 27, true);
@@ -319,7 +313,7 @@ test('stage adapters and effect subscribers cannot alter the deterministic match
     replay.free();
     return {scenes, errors, attacks, same, seed: nextSeed(0xffffffff, () => 0xffffffff)};
   });
-  expect(result).toEqual({ scenes: [0,1,2,3,4,0], errors: [...Array(6).fill('sky'),'isolated'],
+  expect(result).toEqual({ scenes: [4,2,3,0,1,0], errors: [...Array(6).fill('sky'),'isolated'],
     attacks: [[51,6]], same: true, seed: 0 });
 });
 
@@ -504,5 +498,5 @@ test('mobile listening room seeks the drift, switches songs and starts the chose
   await page.locator('#start').click();
   await expect(page.locator('#stageName')).toContainText('심야 서킷');
   await page.locator('#stageName').click();
-  await expect(page.locator('#stageName')).toContainText('노을');
+  await expect(page.locator('#stageName')).not.toContainText('심야 서킷');
 });
