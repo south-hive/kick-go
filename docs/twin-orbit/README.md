@@ -1,6 +1,6 @@
 # 쌍궤도 v1.0
 
-[게임 열기](https://kick-go.onrender.com/twin-orbit/) · [음악 감상실](https://kick-go.onrender.com/twin-orbit/listen.html) · [개발 인계](releases/v1.0.md)
+[게임 열기](https://south-hive.github.io/kick-go/twin-orbit/) · [음악 감상실](https://kick-go.onrender.com/twin-orbit/listen.html) · [개발 인계](releases/v1.0.md)
 
 | 목적 | 문서 |
 |---|---|
@@ -9,6 +9,16 @@
 | 화면·음악 변경 | [스테이지와 경기 규칙](stages.md) |
 | 엔진과 증명 | [Rust · WASM · Rattle](../../development/twin-orbit/README.md) |
 | 다음 점검 | [모바일 체크리스트](testing/mobile.md) · [1.0 검증 결과](releases/v1.0.md#검증-결과와-재개할-일) |
+
+## 장미 신사의 경기 중계
+
+[장미 신사](../shared/rose-gentleman.md)는 모든 세계관에서 창작자를 대변하는 인물이자 쌍궤도의 주인공입니다. 두 판 사이에서 내장곡에 맞춰 춤을 춥니다. 시작 화면에서 〈Lovesick〉 음원을 선택하면 첫 곡으로 재생합니다. [공연 모드와 셔플](stages.md#장미-신사의-무대)
+
+[옥탑 라디오의 장미 신사](https://github.com/cromshield-hub/gallery/blob/main/rooftop-radio/atelier/anam/story.json)가 시작 화면에서 인사하고 경기 방식, 무대, 공격과 방어, 중간 기록과 최종 결과를 전합니다. ‘시연 · 리플레이 → 공격 시연’에서 짧은 중계를 확인할 수 있습니다.
+
+한국어 음성이 기기에 설치되어 있고 브라우저가 해당 음성을 제공하면 장미 신사 옆에 음성 버튼이 나타납니다. 기본값은 자막만 표시합니다. 음성은 브라우저의 로컬 음성 합성을 사용합니다. 시스템에서 동작 줄이기를 선택하면 손인사는 정지 화면으로 바뀝니다.
+
+게임에 쓰인 그림은 gallery의 `radio/studio/original-motion.glb`에서 `rose-v1`의 손인사, 곁눈질, 윙크, 목례 동작을 렌더링한 것입니다. 중계는 확정된 게임 상태만 읽고 입력과 리플레이에는 기록하지 않습니다.
 
 ## 시작과 승리 조건
 

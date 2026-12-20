@@ -111,3 +111,10 @@ export async function soundtrack(audio, playing, reset = false, track = 'happy')
   playingSource = { source, gain, track, origin: audio.currentTime - offset }
   source.start(0, offset)
 }
+
+// Follow the audio clock after decoding, crossfades, pauses and loop boundaries.
+export function trackSeconds(track) {
+  if (playingSource?.track !== track) return null
+  const { source, origin } = playingSource
+  return (source.context.currentTime - origin) % source.buffer.duration
+}

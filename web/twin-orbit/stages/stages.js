@@ -1,5 +1,6 @@
 // The playback gain compensates for the different levels of the piano and studio mixes.
 export const tracks = {
+  snow: { title: '코로베이니키', style: '러시아 민요 · 피아노', tempo: '128', seconds: 90, gain: 0.73 },
   happy: { title: 'Happy Song', style: '피아노', tempo: '75', seconds: 91.2, gain: 0.58 },
   tide: { title: '별빛 왈츠', style: '피아노', tempo: '94', seconds: 92.16, gain: 0.88 },
   meteor: { title: '유성 열차', style: '피아노', tempo: '126', seconds: 91.392, gain: 0.8 },
@@ -39,6 +40,7 @@ export const stages = Object.freeze(
     { name: '붉은 달', sky: 'ember', blocks: 'neon', music: 'meteor' },
     { name: '해안 드라이브', sky: 'coast', blocks: 'ice', music: 'coast' },
     { name: '심야 서킷', sky: 'night', blocks: 'neon', music: 'night' },
+    { name: '눈꽃 광장', sky: 'snow', blocks: 'ice', music: 'snow' },
   ].map((stage) => Object.freeze({ seconds: tracks[stage.music].seconds, ...stage })),
 )
 
@@ -123,7 +125,7 @@ export function createStageDirector({
     prepared = false
     const previous = current
     current = Object.freeze(stageAt(tick + offset, rate, user, orderAt))
-    if (previous?.sky !== current.sky) notify(sky, current.sky)
+    if (reset || previous?.sky !== current.sky) notify(sky, current.sky)
     if (previous?.blocks !== current.blocks) notify(blocks, current.blocks)
     if (reset || previous?.music !== current.music) notify(music, current.music, reset)
     notify(label, current, !reset && previous?.index !== current.index)
@@ -135,11 +137,12 @@ export function createStageDirector({
     get preferences() {
       return { ...user }
     },
-    begin(ticksPerSecond, seed) {
+    begin(ticksPerSecond, seed, firstSky = initialSky, shuffleMusic = false) {
+      if (shuffleMusic) user.music = 'auto'
       rate = ticksPerSecond
       tick = offset = 0
       // The menu has no match seed. Keep its original backdrop until play starts.
-      orderAt = stageOrder(seed, initialSky ?? (seed === undefined ? 'sunset' : undefined))
+      orderAt = stageOrder(seed, firstSky ?? (seed === undefined ? 'sunset' : undefined))
       update(true)
     },
     advance(time) {
@@ -151,6 +154,15 @@ export function createStageDirector({
         if (next.music !== current.music) notify(preload, next.music)
         prepared = true
       }
+    },
+    select(sky) {
+      if (!Object.hasOwn(options.sky, sky)) return
+      let next = current
+      while (stages[next.index].sky !== sky) {
+        offset = next.nextTick - tick
+        next = stageAt(tick + offset, rate, user, orderAt)
+      }
+      update(true)
     },
     next() {
       offset = current.nextTick - tick

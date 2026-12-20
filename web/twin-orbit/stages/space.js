@@ -5,7 +5,7 @@ export function sky(theme = 'sunset') {
     const canvas = document.querySelector('#space')
     return panorama(canvas, theme === 'night', canvas.clientWidth / Math.max(1, canvas.clientHeight))
   }
-  const aurora = theme === 'aurora',
+  const snow = theme === 'snow', aurora = theme === 'aurora' || snow,
     ember = theme === 'ember'
   const canvas = document.querySelector('#space'),
     c = canvas.getContext('2d')
@@ -210,6 +210,7 @@ export function sky(theme = 'sunset') {
     }
     c.restore()
   }
+  if (snow) return square()
   station(w * 0.138, h * 0.74, 1, '#52f7e6', '#243e68', '#baffff')
   station(w * 0.862, h * 0.74, -1, '#ff82b3', '#613263', '#ffd6c4')
   for (let i = 0; i < 50; i++) {
@@ -217,5 +218,33 @@ export function sky(theme = 'sunset') {
       y = h - rng() * h * 0.06
     rect(x, y, 8 + rng() * 23, h - y, '#090e26')
     rect(x, y, 4, 1, i % 2 ? '#40518b' : '#685185')
+  }
+  function square() {
+    const floor = Math.floor(.83*h)
+    rect(0,floor,w,h-floor,'#263c65')
+    function dome(x,y,r,paint) {
+      rect(x-r,y,2*r,floor-y,'#23254a')
+      for(let i=-r+2; i<r; i+=5) {
+        rect(x+i,y+4,2,7,'#ffcb88')
+        rect(x+i,y+14,2,floor-y-14,'#563856')
+      }
+      rect(x-r-2,y-2,2*r+4,3,'#c1e9ff')
+      for(let j=0;j<2*r;j++){
+        const t=j/(2*r), b=Math.round(r*Math.sin(Math.PI*(.22+.78*t))*(1.17-.48*t))
+        rect(x-b,y-j-3,2*b,1,paint)
+        rect(x-b,y-j-3,b*.5,1,'#fff2ce77')
+        rect(x+b*.45,y-j-3,b*.55,1,'#191e5377')
+      }
+      rect(x-1,y-2*r-10,2,9,'#ffe7aa')
+      glow(x,y-2*r-10,7,'#ffca73')
+    }
+    for(const side of [-1,1]) {
+      const x=w*(side===1?.94:.06), r=Math.min(18,w*.035)
+      dome(x-1.85*r,floor-2.45*r,r*.75,'#28a494')
+      dome(x+1.85*r,floor-2.6*r,r*.76,'#cc4b64')
+      dome(x,floor-3.5*r,r,'#ef964c')
+    }
+    for(let i=0;i<450;i++) rect(rng()*w,rng()*h,1,1,'#e0faff99')
+    for(let i=0;i<130;i++) rect(rng()*w,floor+rng()*(h-floor),rng()*16,1,'#8fd5fb55')
   }
 }

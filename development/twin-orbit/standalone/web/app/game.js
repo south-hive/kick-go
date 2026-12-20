@@ -1,3 +1,4 @@
+import { roseHost } from '../view/host.js'
 import { createLauncher } from './launcher.js?room=1'
 import { keyGuide } from '../view/key-guide.js'
 import { rooms, invitation } from '../online/online.js?room=1'
@@ -29,6 +30,7 @@ const save = (k, v) => {
 }
 const { solo, duo } = keyProfiles(get, save)
 const input = createInput()
+const host = roseHost({ get, save })
 const guide = keyGuide($('keyBar'))
 let editDuo = false
 function profile() {
@@ -50,6 +52,7 @@ const presentation = createPresentation({
   preferences: get('theme', {}),
   save: (value) => save('theme', value),
   getAudio,
+  isPlaying: () => live && !paused && !choice,
   isAudible: () => preferences.music && live && !paused && !choice,
   repaint: () => {
     if (live && state) renderMatch()
@@ -165,11 +168,16 @@ function loseFocus() {
   clear()
   if (live && !paused) pause()
 }
-addEventListener('blur', loseFocus)
+addEventListener('blur', () => {
+  // The embedded player's own play button takes focus inside this page.
+  if (document.activeElement?.matches('#roseScreen iframe')) clear()
+  else loseFocus()
+})
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) loseFocus()
 })
 function menu() {
+  host.stop()
   net.close()
   resetBinding()
   live = false
@@ -186,6 +194,7 @@ function menu() {
   $('dialog').close()
 }
 function pause() {
+  host.stop()
   if (!live) return
   if (net.connected) {
     clear()
@@ -256,7 +265,7 @@ function begin(record, playback) {
   live = true
   paused = false
   choice = false
-  presentation.begin(rules.tickRate, tape.seed)
+  presentation.begin(rules.tickRate, tape.seed, !tape.demo && !tape.showcase)
   nextOpponentPaint = 0
   setupBoards(api.shape, rules)
   match = createMatch(api.Orbit, tape, replay)
@@ -305,6 +314,7 @@ function begin(record, playback) {
   }
   $('transfer').textContent = ''
   document.body.classList.add('playing')
+  host.begin(tape, names, goalFor(tape.flags), rules.tickRate, replay)
   document.activeElement?.blur()
   renderMatch()
   prev = performance.now()
@@ -353,11 +363,12 @@ function finish() {
   }
   if (tape.showcase) {
     const result = tape.counter ? '3줄 방어 · 3줄 역공' : '6줄 공격'
-    return modal('<h2>' + result + '</h2><p>첫 줄이 올라오고 예고 ' + side(state, 1)[45] + '줄이 남았습니다.</p>', [
+    modal('<h2>' + result + '</h2><p>첫 줄이 올라오고 예고 ' + side(state, 1)[45] + '줄이 남았습니다.</p>', [
       ['다시 보기', () => begin(tape, true), 'replay'],
       [tape.counter ? '6줄 공격 보기' : '역공 보기', () => begin(attackDemo(!tape.counter), true), 'otherAttack'],
       ['메뉴', menu, 'back'],
     ])
+    return host.finish(result, '한 번에 터뜨리는 타이밍이 중요하죠.')
   }
   const { title, reason, rows } = resultView(state, names, tape)
   modal(
@@ -387,6 +398,12 @@ function finish() {
       ['메뉴', menu, 'back'],
     ],
   )
+  const goal = goalFor(tape.flags)
+  const tally = goal?.lines ? rows[0] : rows[2]
+  const unit = goal?.lines ? '줄' : '점'
+  host.finish(title, tape.demo ? reason :
+    names[0] + ' ' + tally[1].toLocaleString() + unit + ', ' +
+    names[1] + ' ' + tally[2].toLocaleString() + unit + '입니다.')
 }
 // Keep recordings in server order. Present the guest's board on the left.
 function renderMatch(now) {
@@ -430,7 +447,9 @@ function tick(pair) {
     clear()
     return
   }
+  const previous = state
   state = next
+  host.update(state, previous)
   if (tape.demo && t === 50)
     $('matchNote').textContent =
       '예고 ' +
@@ -461,6 +480,7 @@ function frame(now) {
   requestAnimationFrame(frame)
 }
 function onlinePause() {
+  host.stop()
   paused = true
   syncMusic()
   clear()

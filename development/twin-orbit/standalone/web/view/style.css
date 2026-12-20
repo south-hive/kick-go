@@ -856,75 +856,11 @@ article {
   }
 }
 
-#pilot {
-  position: fixed;
-  pointer-events: none;
-  width: min(11vw, 16vh, 165px);
-  left: min(14%, calc((100vw - 630px) / 4));
-  top: 46%;
-  transform: translate(-50%, -50%);
-  filter: drop-shadow(0 5px 10px #6cfbf033);
-}
-@media (prefers-reduced-motion: no-preference) {
-  #pilot {
-    animation: float 4.6s ease-in-out infinite alternate;
-  }
-  @keyframes float {
-    from {
-      translate: 0 -4%;
-    }
-    to {
-      translate: 0 4%;
-    }
-  }
-}
-.playing #pilot {
-  left: 50%;
-  top: calc(50% - 12vh);
-  width: min(5.5vw, 8vh);
-}
 .song {
   color: #ffe690;
   text-align: center;
   font-size: 14px;
 }
-@media (max-width: 850px), (max-height: 550px) {
-  #pilot,
-  .playing #pilot {
-    width: 44px;
-    top: 32px;
-    left: 32px;
-  }
-  .mark svg {
-    visibility: hidden;
-  }
-  .mark {
-    padding-left: 14px;
-  }
-}
-@media (min-width: 701px) and (max-width: 850px) {
-  #pilot {
-    top: 42px;
-    left: 46px;
-  }
-}
-@media (max-width: 700px) {
-  .playing #pilot {
-    display: none;
-  }
-  #matchbar::after {
-    content: '';
-    width: 42px;
-    height: 100%;
-    background: center / contain no-repeat url('./frog.svg');
-  }
-}
-@media (max-width: 349px) {
-  #matchbar::after {
-    width: 24px;
-  }
-}
-
 #opponent button {
   font-size: clamp(13px, 1.35vw, 16px);
   white-space: nowrap;

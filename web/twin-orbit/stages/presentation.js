@@ -1,13 +1,33 @@
 import { createStageDirector, options, tracks, durationText } from './stages.js?shuffle=1'
 import { sky } from './space.js?race=1'
-import { soundtrack, prepareTrack } from '../audio/music.js?race=1'
+import { createShow } from './show.js'
+import { rosePerformance } from '../view/performance.js'
+import { soundtrack, prepareTrack, trackSeconds } from '../audio/music.js?race=1'
 
 // Coordinates the three independent presentation channels. Nothing here writes match data.
-export function createPresentation({ preferences, save, getAudio, isAudible, repaint }) {
+export function createPresentation({ preferences, save, getAudio, isAudible, isPlaying, repaint }) {
   let skin
   const stage = document.getElementById('stageName')
+  const perform = rosePerformance()
+  let rate = 60, elapsed = 0, started = 0
+  // An opener never consumes a slot in the seeded local playlist.
+  let opening = false, playlistStart = 0, matchSeed
+  const extra = { openingMode: preferences.openingMode, clip: preferences.clip }
+  const persist = () => save({ ...director.preferences, ...extra })
+  const show = createShow({
+    preferences, isPlaying, isAudible,
+    save(value) { Object.assign(extra, value); persist() },
+    ended: () => { if (opening) shuffle() },
+    fallback() {
+      if (opening) {
+        shuffle()
+        stage.title = 'Lovesick을 재생할 수 없어 기본 음악을 재생합니다.'
+      } else play(director.scene.music, false)
+    },
+  })
   function play(track, reset) {
-    return soundtrack(getAudio(), isAudible(), reset, track).catch(console.error)
+    const external = show.use(opening ? 'lovesick' : track, reset)
+    return soundtrack(getAudio(), isAudible() && !external, reset, track).catch(console.error)
   }
   const director = createStageDirector({
     preferences,
@@ -15,12 +35,18 @@ export function createPresentation({ preferences, save, getAudio, isAudible, rep
     preload: (id) => {
       if (isAudible()) prepareTrack(getAudio(), id)
     },
-    sky,
+    sky: id => sky(opening ? 'coast' : id),
     blocks: (id) => {
       skin = id
     },
     music: play,
     label(scene, changed) {
+      if (opening) {
+        stage.textContent = '♫ Lovesick ›'
+        stage.title = '채령 · Lovesick　다음 곡으로'
+        return
+      }
+      if (changed) started = elapsed
       stage.textContent = String(scene.index + 1).padStart(2, '0') + ' · ' + scene.name + ' ›'
       stage.title = options.music[scene.music] + ' · 다음 스테이지로 전환'
       if (changed && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -28,24 +54,50 @@ export function createPresentation({ preferences, save, getAudio, isAudible, rep
       }
     },
   })
+  function shuffle() {
+    opening = false
+    started = playlistStart = elapsed
+    director.begin(rate, matchSeed)
+    repaint()
+  }
   function songText() {
+    if (opening) return '♪　채령 · Lovesick　/　장미 신사'
     const track = tracks[director.scene.music]
+    if (show.selected && director.scene.music === 'coast') return '♫　' + show.title
     return '♫　' + track.title + ' · ' + track.style + ' · ' + durationText(track.seconds)
   }
   stage.onclick = () => {
-    director.next()
+    if (opening) shuffle()
+    else director.next()
     stage.blur()
     repaint()
   }
-  addEventListener('resize', () => sky(director.scene.sky))
+  addEventListener('resize', () => sky(opening ? 'coast' : director.scene.sky))
   director.begin(60)
   return {
     get blocks() {
       return skin
     },
     music: (reset = false) => play(director.scene.music, reset),
-    begin: director.begin,
-    advance: director.advance,
+    begin(hz, seed, match = false) {
+      rate = hz
+      started = elapsed = playlistStart = 0
+      matchSeed = seed
+      opening = match && show.available
+      director.begin(hz, seed, opening ? 'coast' : undefined, match)
+    },
+    advance(tick) {
+      elapsed = tick
+      // If the browser blocks playback or stops delivering player events,
+      // the stage button and the match clock can still advance the playlist.
+      if (opening && tick >= rate * 240 && !show.running) shuffle()
+      if (!opening) director.advance(tick - playlistStart)
+      const track = director.scene.music
+      const special = opening || (show.selected && track === 'coast')
+      const style = !opening && track === 'snow' ? 'folk' : special && show.dance ? 'pop' : 'air'
+      const time = (special ? show.seconds : trackSeconds(track)) ?? (tick-started)/rate
+      perform(style, time, special ? null : track)
+    },
     settings() {
       const user = director.preferences
       const rows = Object.entries({ sky: '배경', blocks: '블록', music: '음악' }).map(([channel, label]) => {
@@ -77,19 +129,34 @@ export function createPresentation({ preferences, save, getAudio, isAudible, rep
         '</p>' +
         '<details class="themes"><summary>스테이지 설정</summary><div>' +
         rows.join('') +
-        '</div><small>자동은 다섯 곡을 한 번씩 듣고 다시 섞습니다.　<a style="color:var(--mint)" href="./listen.html?track=' +
+        '</div><small>음원을 지정하면 Lovesick으로 시작합니다. 내장곡 여섯 곡은 한 번씩 듣고 다시 섞습니다.　<a style="color:var(--mint)" href="./listen.html?track=' +
         director.scene.music +
-        '" target="_blank" rel="noopener">다섯 곡 듣기 ↗</a></small></details>'
+        '" target="_blank" rel="noopener">여섯 곡 듣기 ↗</a></small></details>' + show.settings
       )
     },
     bind() {
+      const refresh = () => {
+        document.querySelector('.song').textContent = songText()
+        document.querySelector('.themes a').href = './listen.html?track=' + director.scene.music
+        repaint()
+      }
+      show.bind(() => {
+        if (opening && (!show.enabled || !show.available)) shuffle()
+        else if (show.selected) {
+          if (opening) shuffle()
+          director.set('music','auto')
+          document.querySelector('[data-channel=music]').value = 'auto'
+          director.select('coast')
+          persist()
+        }
+        refresh()
+      })
       for (const el of document.querySelectorAll('[data-channel]')) {
         el.onchange = () => {
+          if (opening && el.dataset.channel === 'music' && el.value !== 'auto') shuffle()
           director.set(el.dataset.channel, el.value)
-          save(director.preferences)
-          document.querySelector('.song').textContent = songText()
-          document.querySelector('.themes a').href = './listen.html?track=' + director.scene.music
-          repaint()
+          persist()
+          refresh()
         }
       }
     },

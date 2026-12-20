@@ -41,6 +41,7 @@ const express = [
   [43,50,59,[83,79,74,71,67,71,74,79]], [43,50,59,[77,0,74,71,0,67,69,71]],
 ]
 export function composition(id) {
+  if (id === 'snow') return snowDance()
   const slow = id === 'tide'
   const head = slow ? waltz : train
   const bars = [...head, ...(slow ? moon : express), ...head]
@@ -74,4 +75,38 @@ export function composition(id) {
     }
   })
   return { step: slow ? 0.32 : 0.238, length: bars.length * size, voices }
+}
+
+// Korobeiniki. Traditional folk melody with a new alternating bass, off-beat
+// chords and a high piano answer. Three verses at 128 quarter notes/minute.
+function snowDance() {
+  const bars = [
+    [40, [76,0,71,72,74,0,72,71]], [45, [69,0,69,72,76,0,74,72]],
+    [40, [71,0,0,72,74,0,76,0]], [45, [72,0,69,0,69,0,0,0]],
+    [38, [74,0,0,77,81,0,79,77]], [45, [76,0,0,72,76,0,74,72]],
+    [40, [71,0,71,72,74,0,76,0]], [45, [72,0,69,0,69,0,0,0]],
+    [45, [76,0,0,0,72,0,0,0]], [40, [74,0,0,0,71,0,0,0]],
+    [45, [72,0,0,0,69,0,0,0]], [40, [68,0,0,0,71,0,0,0]],
+    [45, [76,0,0,0,72,0,0,0]], [40, [74,0,0,0,71,0,0,0]],
+    [45, [72,0,76,0,81,0,0,0]], [40, [80,0,0,0,0,0,0,0]],
+  ]
+  const voices = [[],[],[]]
+  for (let n = 0; n < 48; n++) {
+    const [root, notes] = bars[n % 16]
+    const start = n * 8
+    const third = root === 40 ? 4 : 3
+    for (let i = 0; i < 8; i++) {
+      if (notes[i]) {
+        let length = 1
+        while (notes[i + length] === 0) length++
+        voices[0].push([start+i, notes[i], length*.83, i%2 ? 74 : 94])
+        if (n >= 32 && !(i%2)) voices[0].push([start+i, notes[i]+12, .77, 42])
+      }
+      if (i%2) {
+        for (const pitch of [root+12+third,root+19])
+          voices[1].push([start+i,pitch,.55,n >= 16 ? 55 : 43])
+      } else voices[2].push([start+i,root+(i%4 ? 7 : 0),1.2,i%4 ? 57 : 72])
+    }
+  }
+  return { voices, length: 384, step: 30/128 }
 }

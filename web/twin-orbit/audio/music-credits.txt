@@ -13,3 +13,6 @@ https://github.com/nbrosowsky/tonejs-instruments/tree/622c2f1c32c8cfce4158ddc3eb
 CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
 Samples were trimmed, pitch-shifted, sequenced, mixed with synthesized
 instruments and effects, and encoded in stereo MP3.
+
+코로베이니키 · Traditional Russian folk tune. New piano arrangement
+for Twin Orbit, synthesized locally. No game recordings or samples.

@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>쌍궤도 · 음악 감상실</title>
+    <title>쌍궤도 · 장미 신사의 음악 감상실</title>
+    <link rel="icon" href="./view/rose-wink.png" />
     <link rel="stylesheet" href="./fonts/noto.css" />
     <link rel="stylesheet" href="./view/style.css?stages=1" />
     <style>
@@ -191,15 +192,24 @@
           white-space: nowrap;
         }
       }
+      .concertLink {color:#ffb7cf}
+      header img {width:55px}
+      @media(max-width:720px) {
+        header {flex-wrap:wrap;justify-content:center}
+        header img {width:40px}
+        h1 span {display:none}
+        nav {white-space:nowrap}
+      }
     </style>
   </head>
   <body>
     <header>
       <div class="title">
-        <img src="./view/frog.svg" alt="" />
-        <h1>음악 감상실</h1>
+        <img src="./view/rose-wink.png" alt="장미 신사" />
+        <h1><span>장미 신사의 </span>음악 감상실</h1>
       </div>
       <nav>
+        <a class="concertLink" href="./rose.html">♫ Lovesick</a>
         <a href="./audio/music-credits.txt" target="_blank" rel="noopener">음악 출처</a>
         <a id="open-game" href="./">게임 열기 →</a>
       </nav>

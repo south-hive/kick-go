@@ -4,15 +4,16 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#090d24" />
-    <title>쌍궤도 v1.0 · Twin Orbit</title>
+    <title>쌍궤도 · 장미 신사와 함께하는 블록 대전</title>
+    <link rel="icon" href="./view/rose-wink.png" />
     <link rel="stylesheet" href="./fonts/noto.css" />
     <link rel="stylesheet" href="./view/style.css?records=1" />
     <link rel="stylesheet" href="./view/race.css" />
     <link rel="stylesheet" href="./view/launcher.css?v=1.0" />
+    <link rel="stylesheet" href="./view/host.css" />
   </head>
   <body>
     <canvas id="space" aria-hidden="true"></canvas>
-    <img id="pilot" src="./view/frog.svg" alt="" />
     <header>
       <a class="mark" href="../">
         <svg width="36" height="30" viewBox="0 0 36 30" fill="none" aria-hidden="true">
@@ -50,6 +51,21 @@
       </nav>
     </header>
     <main id="menu">
+      <aside id="roseIntro" aria-label="쌍궤도의 주인공 장미 신사">
+        <div class="roseStage"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="./view/rose-hello.png" /><img id="pilot" src="./view/rose-wave.png" alt="붉은 장미를 들고 인사하는 장미 신사" width="800" height="738" style="height:auto" /></picture></div>
+        <div class="roseCard">
+          <small>ON AIR</small><strong>장미 신사</strong>
+          <button type="button" id="roseVoice" aria-label="장미 신사 한국어 음성 중계" hidden>음성 꺼짐</button>
+          <p>첫 곡　<a href="https://www.melon.com/song/detail.htm?songId=603858068" target="_blank" rel="noopener" title="멜론에서 원곡 보기">채령 · <em>Lovesick</em> ↗</a></p>
+          <span id="openingStatus" role="status">음원이 없으면 기본 음악으로 시작해요.</span>
+          <input type="file" id="openingFile" accept="audio/*,.mp3,.flac,.m4a,.ogg,.wav" aria-label="Lovesick 음원" hidden>
+          <div class="roseActions">
+            <button type="button" id="openingPick" title="이 브라우저에만 저장됩니다">♫ 음원 선택</button>
+            <button type="button" id="openingRemove" aria-label="저장한 음원 삭제" title="저장한 음원 삭제" hidden>×</button>
+            <a class="soloLink" href="./rose.html">▶ 공연만 보기</a>
+          </div>
+        </div>
+      </aside>
       <div class="logo">
         <svg class="orbit" viewBox="0 0 500 170" aria-hidden="true">
           <ellipse
@@ -149,6 +165,10 @@
     <main id="game" hidden>
       <div id="networkStatus" role="status" aria-live="polite" hidden></div>
       <div id="matchbar"><b id="modeName"></b><span id="clock">00:00</span><span id="seedName"></span><button id="stageName" aria-label="다음 스테이지로 전환"></button></div>
+      <aside id="roseLive" role="status" aria-label="장미 신사 중계" aria-atomic="true">
+        <img alt="" src="./view/rose-glance.png" />
+        <div><b>장미 신사</b><span></span></div>
+      </aside>
       <div class="arena">
         <article id="p0"></article>
         <div class="link">
@@ -169,6 +189,6 @@
     </main>
     <dialog id="dialog" class="panel"><div id="content"></div></dialog>
     <script src="../shared/config.js"></script>
-    <script type="module" src="./app/game.js?room=1"></script>
+    <script type="module" src="./app/game.js?rose=1"></script>
   </body>
 </html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>장미 신사 × Lovesick · 옥탑 라디오</title>
+<link rel="stylesheet" href="./fonts/noto.css">
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#100f26;color:#fff5ec;font:600 16px 'Noto Sans KR Variable',sans-serif}
+main {min-height:100dvh;display:grid;grid-template-columns:54% 46%;align-items:center;background:radial-gradient(ellipse at 24% 39%,#713555,transparent 45%),linear-gradient(128deg,#261b42,#100f26 70%)}
+.lights {position:relative;height:94dvh;isolation:isolate;overflow:hidden;display:grid;place-items:center}
+.lights:before {content:'';position:absolute;inset:0;background:radial-gradient(circle,#ffdcbb 1px,transparent 1.5px) 0 0/113px 137px,radial-gradient(circle,#f7a4b7 1px,transparent 1.5px) 17px 53px/191px 163px;opacity:.7}
+.stage {width:min(100%,74dvh);aspect-ratio:416/512;position:relative}
+.stage:before {content:'';position:absolute;inset:3% 4% 6%;border:2px solid #ff94a5;border-bottom:none;border-radius:50% 50% 0 0;box-shadow:0 0 26px #ed789244,inset 0 28px 60px #d0599029;outline:1px solid #ac5474;outline-offset:8px}
+.stage:after {content:'';position:absolute;left:3%;right:3%;bottom:1%;height:10%;background:radial-gradient(ellipse,#221532,#411c46);border:2px solid #ffacba;box-shadow:0 0 26px #ff749a55;z-index:0;border-radius:50%}
+canvas {width:100%;height:100%;position:absolute;z-index:1;filter:drop-shadow(0 9px 5px #0f061d75)}
+section {width:min(93%,610px);padding-block:24px}
+header,.tools {display:flex;align-items:center;justify-content:space-between;gap:8px}
+header {font-size:14px;color:#ffb4c9}
+a {color:#c6c6e6;text-decoration:none}
+h1 {font:italic 800 clamp(48px,6.5vw,96px)/1 Georgia,serif;margin:12px 0 6px;letter-spacing:-.06em}
+p {font-size:clamp(16px,1.7vw,25px);margin:0 0 18px;color:#ffb4c9}
+#film {aspect-ratio:16/9;min-height:200px;background:#09081a}
+iframe {border:0;display:block;width:100%;height:100%;min-height:200px}
+button {border:1px solid #694866;background:#281f40;color:#fff4ec;font:inherit;font-size:15px;flex:1;border-radius:13px;min-height:48px;cursor:pointer;padding:0 4px}
+button:first-child {background:#ffb2c9;color:#24142d;border:0}
+button:hover {filter:brightness(1.15)}
+button:disabled {opacity:.6}
+small {display:block;font-size:14px;min-height:24px;margin:12px 0;color:#edd4e9}
+@media(max-width:740px) and (orientation:portrait) {
+ main {grid-template-columns:1fr;align-content:center}
+ .lights {height:clamp(280px,calc(100dvh - 382px),62dvh)}
+ .stage {width:auto;height:96%;max-width:98vw}
+ section {width:min(94%,400px);margin:auto;padding:4px 0 14px}
+ header {font-size:12px} h1 {display:inline-block;font-size:30px;margin:4px 12px 8px 0}
+ p {font-size:14px;display:inline;margin:0}
+ small {font-size:12px;margin:6px 0;min-height:18px}
+ button {font-size:13px;min-height:42px}
+}
+@media(max-height:550px) and (orientation:landscape) {
+ section {padding:4px 0} header {font-size:12px} h1,p {display:none}
+ small {font-size:11px;min-height:15px;margin:5px 0} button {min-height:36px;font-size:12px}
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="lights"><div class="stage"><canvas id="solo" width="416" height="512" aria-label="장미 신사의 Lovesick 공연"></canvas></div></div>
+  <section>
+    <header>옥탑 라디오　/　장미 신사<a href="./">쌍궤도 ↗</a></header>
+    <h1>Lovesick</h1>
+    <p>채령 × 장미 신사</p>
+    <div id="film"><div id="player"></div></div>
+    <a id="alternate" href="?clip=mv" style="float:right;margin-top:12px;font-size:12px;color:#ffe1b8">공식 MV로 전환</a>
+    <small id="status" role="status">장미 신사가 무대를 준비하고 있습니다.</small>
+    <div class="tools">
+      <button disabled id="play">▶ 공연 시작</button>
+      <button disabled id="hook">후렴부터</button>
+      <button disabled id="reset">처음부터</button>
+    </div>
+  </section>
+</main>
+<script type="module" src="./app/rose.js"></script>
+</body>
+</html>

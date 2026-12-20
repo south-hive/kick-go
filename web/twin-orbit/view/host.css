@@ -1,0 +1,217 @@
+/* Rooftop Radio's host shares the launch screen and has a separate broadcast
+   strip during play. The board canvases retain their own coordinate systems. */
+#menu {
+  grid-template-columns:minmax(0,390px) minmax(0,600px);
+  justify-content:center;
+  column-gap:clamp(12px,4vw,68px);
+  padding-inline:4vw;
+}
+#roseIntro { grid-column:1;grid-row:1/3;align-self:center;width:100%;text-align:center;position:relative; }
+#menu .logo,#menu .launch {grid-column:2}
+#menu .logo {width:min(500px,100%)}
+.roseStage { position:relative;isolation:isolate;margin:auto;width:min(100%,48vh); }
+.roseStage::before {
+  content:'';position:absolute;inset:6% 6% -5%;z-index:-1;
+  background:radial-gradient(ellipse at 44% 60%,#96447e99, #493f9455 58%,transparent 70%);
+  border:1px solid #fcabba57;border-bottom:0;border-radius:50% 50% 0 0;
+  box-shadow:inset 0 38px 72px #e184cf1c;
+}
+#pilot {position:relative;inset:auto;transform:none;display:block;margin:auto;width:100%;animation:none;filter:drop-shadow(0 0 14px #ff95b532)}
+.roseCard,.roseResult,#roseLive {background:linear-gradient(120deg,#211836fa,#0d1839f7);border:1px solid #bd779c91;color:#fff9ee}
+.roseCard {position:relative;margin:-10% auto 0;border-radius:18px;padding:15px 8px 18px;box-shadow:0 12px 30px #09092370}
+.roseCard strong,.roseResult b,#roseLive b{color:#ffb5cc;letter-spacing:.04em}
+.roseCard strong {font-size:20px}
+.roseCard p {margin:7px 0 0;font-size:clamp(14px,1.35vw,18px);line-height:1.55;word-break:keep-all}
+.roseCard small {font:800 11px Arial;letter-spacing:.12em;color:#ffbbce;margin-right:12px}
+.roseCard small::before,#roseLive b::before {content:'';display:inline-block;background:#ff6188;border-radius:50%;height:7px;width:7px;margin-right:7px;vertical-align:2px;box-shadow:0 0 10px #ff5079}
+#roseVoice {height:32px;padding:0 8px;margin-left:10px;font-size:12px;background:#332548;border-color:#825477}
+#roseVoice[aria-pressed=true] {color:var(--mint)}
+#roseLive {position:absolute;top:8px;left:12px;width:min(33vw,400px);height:54px;border-radius:15px;display:flex;gap:10px;align-items:center;pointer-events:none;padding-right:9px;overflow:hidden}
+#roseLive img,.roseResult img {height:100%;width:auto;flex:none}
+#roseLive b {display:block;font-size:11px}
+#roseLive span {display:block;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.roseResult {display:flex;align-items:center;gap:12px;text-align:left;line-height:1.5;font-size:15px;margin:12px 0 16px;border-radius:14px;overflow:hidden;padding-right:10px;overflow-wrap:anywhere}
+.roseResult b {font-size:12px;display:block;margin-bottom:4px}
+.roseResult img {height:86px;align-self:flex-end}
+@media(min-width:701px) and (max-width:1000px) {
+  #menu {grid-template-columns:minmax(0,1fr) minmax(465px,1.95fr);padding-inline:2vw;column-gap:12px}
+  .playChoices button {gap:8px;padding:0 5px}
+  .playChoices strong {font-size:19px}
+  .roseCard small {display:none}
+  .roseCard strong {font-size:17px}
+  .roseCard p {font-size:13px}
+}
+@media(max-width:700px) {
+  #menu {grid-template-columns:100%;gap:14px; padding-inline:12px}
+  #menu .logo,#menu .launch {grid-column:1}
+  #roseIntro {grid-row:2;display:flex;align-items:center;max-width:490px;justify-content:center}
+  .roseStage {margin:0;width:min(36vw,20dvh)}
+  .roseStage::before {inset:6% 2% 0;border-radius:50%}
+  .roseCard {margin:0 0 0 -6%;padding:10px 9px;flex:1;max-width:300px;border-radius:13px}
+  .roseCard p {font-size:13px;margin:4px 0 0}
+  .roseCard strong {font-size:16px}
+  .roseCard small {font-size:10px;margin-right:6px}
+  .roseCard:has(#roseVoice:not([hidden])) small {display:none}
+  #roseVoice {height:28px}
+  .roseResult {font-size:13px}
+  .roseResult img {height:68px}
+}
+@media(max-width:700px) and (max-height:680px){
+  .roseStage {width:17dvh}
+  #menu {gap:9px}
+  .roseCard {padding:6px}
+  #menu .playChoices button {height:112px}
+}
+@media(max-width:1000px) and (min-height:551px) {
+  #roseLive {position:static;width:min(96%,490px);height:35px;justify-content:center;border-radius:10px;gap:6px}
+  #roseLive b {display:none}
+  #roseLive span {font-size:13px}
+  #game {gap:5px}
+}
+@media(orientation:landscape) and (max-height:550px) {
+  #menu {grid-template-columns:28% 70%;gap:2%;padding:53px 8px 4px}
+  #roseIntro {grid-column:1;grid-row:1;display:block}
+  #menu .launch {grid-column:2;grid-row:1}
+  .roseStage {width:min(100%,39dvh)}
+  .roseCard {margin:-10% auto 0;padding:5px}
+  .roseCard small,.roseCard p {display:none}
+  .roseCard strong {font-size:13px}
+  .roseCard #roseVoice {margin-left:3px;padding:0 3px;font-size:11px;height:24px}
+  #menu .playChoices button {height:65px;gap:6px;padding:0 3px}
+  #menu .playChoices strong {font-size:15px}
+  #menu .playChoices span span {font-size:11px}
+  #roseLive {position:static;width:75%;height:26px;justify-content:center;border-radius:9px}
+  #roseLive b {display:none}
+  #roseLive span {font-size:12px}
+}
+.roseCard small {float:none}
+.roseStage picture {display:block}
+.roseCard {background:linear-gradient(120deg,#231936,#0d1839)}
+@media(max-width:700px) and (orientation:portrait){
+  #game {--unit:min(6.45vw,3.92dvh,calc((100dvh - 287px)/16))}
+  #game.racing {--unit:min(6.3vw,3.12dvh,calc((100dvh - 354px)/16))}
+  #game:has(#demoButtons:not([hidden])) {--unit:min(6.45vw,3.5dvh,calc((100dvh - 305px)/16))}
+  .roseCard {margin-left:0}
+  .roseStage {overflow:hidden;border-radius:50%}
+}
+@media(min-width:701px) and (max-width:1000px) and (min-height:551px) {
+  #game:has(#keyBar:not(:empty)){--unit:min(calc((100dvh - 158px - var(--guide-space,55px))/16),3.6vw,42px)}
+  #game.racing:has(#keyBar:not(:empty)){--unit:min(calc((100dvh - 238px - var(--guide-space,55px))/16),3.45vw,42px)}
+}
+@media(min-width:1001px) and (max-height:850px) {
+  #roseLive {height:46px}
+}
+@media(max-width:1000px) and (min-width:701px) {
+  #menu .orbit {top:-14%;max-height:128%;z-index:-1}
+}
+
+/* The original field, info columns, and key guides keep their own sizing. */
+.arena {position:relative}
+#roseActor {
+  display:block; position:absolute; transform:translate(-50%,-50%); isolation:isolate;
+  flex:none; aspect-ratio:208/256; background-size:800% 800%; pointer-events:none;
+  background-image:url('./rose-air.png'); --spot:#ff86b5;
+}
+#roseActor[data-style=folk] {background-image:url('./rose-folk.png');--spot:#70fff0}
+#roseActor[data-part=free] {background-image:url('./rose-free.png');--spot:#ff73bc}
+#roseActor[data-part=hook] {background-size:800% 1600%;background-image:url('./rose-pop.png');--spot:#ff73bc}
+.arena #roseActor::after {
+  content:''; position:absolute; bottom:1%; left:7%; width:86%; height:9%;
+  border:1px solid var(--spot); border-radius:50%; background:#23214b99; z-index:-1;
+  box-shadow:0 0 12px color-mix(in srgb,var(--spot) 42%,transparent),inset 0 0 9px #ffe3f85c;
+}
+#roseLive img {object-fit:contain}
+#roseLive b {font-size:12px}
+@media(max-width:1000px) {
+  #roseLive b {display:inline;white-space:nowrap;font-size:11px;margin-right:7px}
+  #roseLive span {display:inline;font-size:12px;line-height:1.25}
+  #roseLive>div {line-height:14px}
+  #roseLive {padding-inline:5px}
+}
+@media(max-height:550px) {
+  #roseLive b {display:none}
+}
+.concert {border:1px solid #765174; border-radius:10px; padding:10px 12px; margin:10px 0}
+.concert summary {color:#ffbad3; font-size:14px;cursor:pointer}
+.concert label {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;margin:8px 0;font-size:13px}
+.concert select,.concert input {width:100%;height:40px;min-width:0; font:inherit;background:#141b39;color:white;border:1px solid var(--edge);border-radius:7px;padding:4px}
+.concert small {display:block;float:none;font-size:12px;color:#c7cfec;word-break:keep-all;overflow-wrap:anywhere}
+#roseBackdrop {position:fixed;z-index:-1;inset:0;width:100%;height:100%;object-fit:cover;opacity:.65;pointer-events:none}
+#matchLane {display:contents}
+#game[data-screen] {height:100dvh}
+#game[data-screen] #matchLane {display:flex;align-items:center;justify-content:center;width:100%;flex:1;min-height:0;gap:10px}
+#game[data-screen] .arena {flex:none}
+#roseScreen {width:clamp(200px,23vw,410px);flex:none;display:grid;grid-template-rows:1fr 20px;text-align:center}
+#game[data-screen=video] #roseScreen {width:min(41vw,calc(130dvh - 225px))}
+#roseScreen iframe,#roseScreen>div {border:0;width:100%;aspect-ratio:16/9;height:auto;min-height:200px;background:#080d20}
+#roseScreen small {font-size:11px;line-height:20px;color:#fff;background:#101630ed;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:800px) and (orientation:portrait) {
+  #game[data-screen] #matchLane {flex-direction:column}
+  #game[data-screen] #roseScreen {width:min(100%,355px);order:-1}
+}
+@media(orientation:landscape) and (max-height:550px) {
+  #game[data-screen] #roseScreen {width:clamp(200px,28vw,350px)}
+}
+body:has(dialog[open]) #roseScreen {visibility:hidden}
+.roseCard p a {color:#ffe0ab;text-decoration:none}
+.roseCard em {font-family:Georgia,serif;font-weight:700}
+#openingStatus {display:block;font-size:13px;color:#c6cfea;margin-top:3px;word-break:keep-all}
+.roseActions {display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;flex-wrap:wrap}
+.roseActions .soloLink,.roseActions button {
+  display:inline-block;height:auto;text-decoration:none;font-size:14px;line-height:1.5;
+  border:1px solid #a9747d;background:#432640;color:#ffdfb4;padding:6px 13px;border-radius:24px;
+}
+.roseActions #openingPick {color:#9bffec;border-color:#408f90;background:#103b4b}
+.roseActions #openingRemove {padding-inline:9px}
+.roseActions :is(button,a):hover,.roseCard p a:hover {text-decoration:underline}
+@media(max-width:1000px),(max-height:550px) {
+  .roseActions {margin-top:4px;gap:3px}
+  .roseActions .soloLink,.roseActions button {padding:3px 6px;font-size:11px}
+  #openingStatus {font-size:11px}
+}
+@media(orientation:landscape) and (max-height:550px) {
+  #openingStatus {display:none}
+}
+
+/* Keep the transfer indicators above the stage in the inter-board gap. */
+.arena .link {
+  display:block;align-self:flex-start;flex:none;
+  margin-top:clamp(42px,10dvh,100px);
+  width:clamp(70px,7vw,112px);
+}
+.arena .link strong {color:#ffdbad;font:italic 900 22px Georgia,serif;text-shadow:0 1px 5px #18132d}
+.arena #roseActor {
+  border-radius:50% 50% 12% 12%;
+  background-repeat:no-repeat;
+}
+.arena #roseActor::before {
+  content:'';position:absolute;inset:3% 2% 5%;border-radius:50% 50% 12% 12%;
+  z-index:-1;box-shadow:0 0 22px color-mix(in srgb,var(--spot) 19%,transparent);
+  border:1px solid color-mix(in srgb,var(--spot) 44%,transparent);
+  mask:linear-gradient(#000 10%,transparent 90%)
+}
+@media(max-width:1100px) and (min-width:701px) {
+  .arena .link {width:clamp(56px,7.4vw,80px)}
+}
+@media(max-width:700px),(orientation:landscape) and (max-height:550px) {
+  .arena .link {width:clamp(45px,15vw,78px);margin-top:24px;font-size:14px}
+  .arena .link strong {font-size:15px}
+  .arena #transfer {font-size:16px;height:18px}
+  .arena {gap:5px}
+}
+@media(max-height:550px) and (orientation:landscape) {
+  .arena .link {width:clamp(38px,9vw,94px)}
+}
+
+@media(orientation:portrait) and (max-width:700px) {
+  #game[data-screen] #roseScreen {grid-template-rows:1fr}
+  #game[data-screen] #roseScreen small {display:none}
+  #game[data-screen] #matchLane {gap:4px}
+  #game[data-screen] #hint:has(#matchNote:empty) {display:none}
+  #game[data-screen] .arena #transfer:empty {height:0}
+}
+@media(max-width:700px) and (max-height:720px) and (orientation:portrait) {
+  #game[data-screen] .arena .link {margin-top:19px}
+  #game[data-screen] #p1 {width:min(32vw,18dvh)}
+  #game[data-screen] #p0 .info>div {padding-block:1px}
+}

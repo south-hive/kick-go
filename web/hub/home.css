@@ -19,7 +19,7 @@
   padding: 52px 0 32px;
 }
 .hub-intro h1 {
-  font-family: serif;
+  font-family: serif,'Noto Sans KR Variable';
   font-size: clamp(34px, 5vw, 48px);
   font-weight: 500;
   letter-spacing: -1.8px;
@@ -148,7 +148,7 @@
   padding: 24px 26px 0;
 }
 .card-copy h2 {
-  font-family: serif;
+  font-family: serif,'Noto Sans KR Variable';
   font-size: 26px;
   font-weight: 500;
   letter-spacing: -0.8px;
@@ -393,3 +393,35 @@
   width: 150px;
   max-width: 90%;
 }
+
+.hub-intro {display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:22px}
+.rose-feature {
+  display:flex;position:relative;isolation:isolate;align-items:center;overflow:hidden;
+  min-height:210px;padding:22px 6%;border:1px solid #855767;border-radius:14px;
+  background:radial-gradient(circle at 78% 63%,#853963,transparent 53%),
+    radial-gradient(1.3px 1.3px at 56% 43%,#ffdfdb,transparent) 0 0/63px 49px,#221a30;
+}
+.rose-feature::before {
+  content:'';position:absolute;inset:10% 4% -22% 51%;border:1px solid #ffabc3;
+  border-radius:50% 50% 0 0;outline:1px solid #ff9db44a;outline-offset:6px;z-index:-1
+}
+.rose-feature div {display:grid;gap:6px;color:#ffbfce}
+.rose-feature small {font-size:11px;letter-spacing:.08em}
+.rose-feature strong {color:#fff3e1;font:900 clamp(28px,3.7vw,43px)/1.24 "Noto Sans KR Variable",sans-serif;letter-spacing:-.06em}
+.rose-feature b {font-size:clamp(11px,1.3vw,15px)}
+.rose-feature span {font-size:12px;color:#ffe2ac;margin-top:12px}
+.rose-feature picture {position:absolute;right:0;bottom:-5%;width:51%;z-index:-1}
+.rose-feature img {width:100%;display:block}
+.rose-feature:hover {border-color:#ffc3cd}
+.orbit-picture img {transform:none;width:auto;height:84%;max-width:88%;object-fit:contain;position:absolute;bottom:0}
+@media(max-width:760px){
+  .hub-intro {grid-template-columns:1fr;gap:13px;padding-block:22px 8px}
+  .rose-feature {min-height:158px}
+  .rose-feature picture {width:min(50%,190px);right:2%}
+  .rose-feature::before {left:auto;width:min(45%,190px)}
+}
+
+.hub {font-family:'Noto Sans KR Variable',system-ui,sans-serif}
+.hub .wordmark, .hub-intro h1, .card-copy h2 {font-family:Georgia,'Noto Sans KR Variable',sans-serif}
+.rose-feature picture {width:47%}
+@media(max-width:760px){.rose-feature picture {width:min(48%,193px)}}
