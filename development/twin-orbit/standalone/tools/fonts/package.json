@@ -1,0 +1,8 @@
+{
+  "name": "orbit-fonts",
+  "private": true,
+  "dependencies": {
+    "@fontsource/black-han-sans": "5.2.5",
+    "@fontsource-variable/noto-sans-kr": "5.2.5"
+  }
+}

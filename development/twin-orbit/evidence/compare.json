@@ -1,0 +1,14 @@
+{
+  "version": "153.0.8010.12",
+  "abi": "raw",
+  "v1": 65536,
+  "v2": 512,
+  "v3": 198,
+  "matches": 100,
+  "ticks": 695218,
+  "aborted": [],
+  "differences": 0,
+  "burstPoints": 256,
+  "masks10": 65536,
+  "coordinates10": 264
+}

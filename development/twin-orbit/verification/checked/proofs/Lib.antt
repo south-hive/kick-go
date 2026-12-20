@@ -1,0 +1,22 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+from Rattle.core.specs.Lemmas.Auto use auto
+from Prim.Native.Nat use ℕ, bit_xor, bit_and, ◌<◌
+from native.Bits use test_bit, test_bit-bit_and, test_bit-bit_xor, test_bit-two-pow-sub-one,
+    bit_and-le_right, bit_xor-lt-two-pow
+from std.Bool use not
+from std.Path use ◌≡◌
+
+pub bounded : (h : ℕ) → bit_xor 511 (bit_and h 511) < 512
+bounded h = bit_xor-lt-two-pow 9 511 (bit_and h 511) omega (omega (bit_and-le_right h 511))
+
+pub flipped : (h x : ℕ) → x < 9 → test_bit (bit_xor 511 (bit_and h 511)) x ≡ not (test_bit h x)
+flipped h x hx = grind_qf (test_bit-bit_xor 511 (bit_and h 511) x, test_bit-bit_and h 511 x, test_bit-two-pow-sub-one 9 x)
+
+pub bounded10 : (h : ℕ) → bit_xor 1023 (bit_and h 1023) < 1024
+bounded10 h = bit_xor-lt-two-pow 10 1023 (bit_and h 1023) omega (omega (bit_and-le_right h 1023))
+
+pub flipped10 : (h x : ℕ) → x < 10 → test_bit (bit_xor 1023 (bit_and h 1023)) x ≡ not (test_bit h x)
+flipped10 h x hx = grind_qf (test_bit-bit_xor 1023 (bit_and h 1023) x, test_bit-bit_and h 1023 x, test_bit-two-pow-sub-one 10 x)
+
+pub ruleset default_tactic = (auto, bounded, flipped, bounded10, flipped10)

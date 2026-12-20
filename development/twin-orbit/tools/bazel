@@ -1,0 +1,8 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/../verification"
+base=$(realpath ../..)
+export BAZELISK_HOME="$base/.local/bazelisk" XDG_CACHE_HOME="$base/.local/cache"
+bazel="$base/tools/node_modules/@bazel/bazelisk/bazelisk-linux_amd64"
+[[ -x "$bazel" ]] || bazel=bazel
+exec "$bazel" --batch --output_user_root="$base/.local/bazel" "$@"

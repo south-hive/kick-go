@@ -2,7 +2,9 @@ const { test, expect } = require('@playwright/test');
 
 test('arcade launches Twin Orbit and opens the online room from the lounge', async ({ page }) => {
   await page.goto('/');
+  await expect(page.locator('#choose-orbit .overline')).toContainText('v1.0');
   await page.locator('#choose-orbit').click();
+  await expect(page.locator('.gameVersion')).toHaveText('v1.0');
   await expect(page.locator('#start')).toBeEnabled();
   await page.locator('#start').click();
   await expect(page.locator('#game')).toBeVisible();

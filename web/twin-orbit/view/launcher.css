@@ -1,3 +1,15 @@
+.logo div { letter-spacing:.44em; }
+.gameVersion {
+  display:inline-block;
+  vertical-align:middle;
+  font:bold 12px/1.4 Arial,sans-serif;
+  letter-spacing:.04em;
+  color:var(--mint);
+  border:1px solid #61ffe884;
+  border-radius:6px;
+  padding:0 6px;
+  background:#0a1533;
+}
 /* Pick a match in one action. Only the rule summary is on the home screen. */
 #menu .launch {
   width:min(600px,100%);

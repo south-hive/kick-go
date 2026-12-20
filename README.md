@@ -34,6 +34,8 @@
 
 ## 쌍궤도
 
+**v1.0 · 2026-12-20**　[개발 인계와 재개 순서](docs/twin-orbit-v1.0.md) · [Rust 엔진 및 Rattle 검증](development/twin-orbit/) · [모바일 후속 작업](docs/twin-orbit-mobile.md)
+
 [게임 열기](https://kick-go.onrender.com/twin-orbit/) · [음악 감상실](https://kick-go.onrender.com/twin-orbit/listen.html)
 
 **컴퓨터 대전**은 3단계로 바로 시작합니다. **온라인 대전 → 경기 방식 선택 → 방 만들기 → 초대 링크 복사** 순으로 친구를 초대합니다. 방장은 온라인 대전 창에서 공방전·나란히·모아치기를 선택합니다. 조각과 목표는 경기 설정을 따릅니다. 초대받은 사람이 입장하면 두 사람 모두 준비 완료를 누릅니다. 한 명이 탈락해도 다른 사람은 끝까지 플레이합니다.
@@ -129,7 +131,7 @@ PC에서는 보드 아래에 현재 키가 표시되고 누른 키에 불이 들
 
 공격 연출은 `view/effects.js`에서 `attack` 이벤트를 구독합니다. 이벤트의 `tick`, `player`, `holes`, `delay`, `due`는 읽기 전용입니다. 연출을 교체해도 공격 도착과 방어 판정은 WASM에서 같은 틱에 실행됩니다.
 
-위 파일은 `web/twin-orbit/`에 있습니다. 이 저장소에는 빌드한 엔진을 사용합니다. 속도·공격·점수 등 판정에 쓰이는 규칙 변경은 원본 Rust 프로젝트에서도 버전을 관리하고, 같은 규칙에서 생성한 WASM과 JSON을 함께 교체해야 합니다. `npm run test:browser -- twin-orbit`로 서로 다른 스테이지에서의 입력 기록 일치와 연출 오류 격리를 확인합니다.
+위 파일은 `web/twin-orbit/`에 있습니다. Rust와 Rattle 소스는 [development/twin-orbit](development/twin-orbit)에 있습니다. 판정 규칙을 변경할 때는 같은 규칙에서 생성한 WASM과 JSON을 함께 교체합니다. `npm run test:browser -- twin-orbit`로 서로 다른 스테이지에서의 입력 기록 일치와 연출 오류 격리를 확인합니다.
 
 ### 온라인 조작과 동기화
 

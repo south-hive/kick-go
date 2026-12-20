@@ -1,0 +1,8 @@
+{
+  "echo_row": ["result < 512", "(x : ℕ) → x < 9 → specs.test_bit result x ≡ not (specs.test_bit h x)"],
+  "points": ["tool ≡ true → result ≡ 0", "16 < n → result ≡ 0", "tool ≡ false → n ≤ 16 → result ≡ 100 * n * n"],
+  "index": ["(pos 0 ≤ℤ x) → (x <ℤ pos 9) → (pos 0 ≤ℤ y) → (y <ℤ pos 16) → (pos 0 ≤ℤ result) × (result <ℤ pos 144) × (result ≡ y *ℤ pos 9 +ℤ x)", "x <ℤ pos 0 → result +ℤ pos 1 ≡ pos 0", "pos 9 ≤ℤ x → result +ℤ pos 1 ≡ pos 0", "y <ℤ pos 0 → result +ℤ pos 1 ≡ pos 0", "pos 16 ≤ℤ y → result +ℤ pos 1 ≡ pos 0"],
+  "burst_points": ["20 < n → result ≡ 0", "n ≤ 20 → result ≡ 100 * n * n"],
+  "echo_row10": ["result < 1024", "(x : ℕ) → x < 10 → specs.test_bit result x ≡ not (specs.test_bit h x)"],
+  "index10": ["(pos 0 ≤ℤ x) → (x <ℤ pos 10) → (pos 0 ≤ℤ y) → (y <ℤ pos 20) → (pos 0 ≤ℤ result) × (result <ℤ pos 200) × (result ≡ y *ℤ pos 10 +ℤ x)", "x <ℤ pos 0 → result +ℤ pos 1 ≡ pos 0", "pos 10 ≤ℤ x → result +ℤ pos 1 ≡ pos 0", "y <ℤ pos 0 → result +ℤ pos 1 ≡ pos 0", "pos 20 ≤ℤ y → result +ℤ pos 1 ≡ pos 0"]
+}

@@ -1,0 +1,70 @@
+#![dialect(Rust)]
+
+#[total]
+pub fn echo_row(h: u16) -> u16
+    ensures { result < 512 }
+    ensures { (x : ℕ) → x < 9 → specs.test_bit result x ≡ not (specs.test_bit h x) }
+{
+    0x01ff ^ (h & 0x01ff)
+}
+
+#[total]
+pub fn points(n: u8, tool: bool) -> u32
+    ensures { tool ≡ true → result ≡ 0 }
+    ensures { 16 < n → result ≡ 0 }
+    ensures { tool ≡ false → n ≤ 16 → result ≡ 100 * n * n }
+{
+    if tool || n > 16 {
+        return 0;
+    }
+    let count = n as u32;
+    100 * count * count
+}
+
+#[total]
+pub fn index(x: i16, y: i16) -> i16
+    ensures { (pos 0 ≤ℤ x) → (x <ℤ pos 9) → (pos 0 ≤ℤ y) → (y <ℤ pos 16) → (pos 0 ≤ℤ result) × (result <ℤ pos 144) × (result ≡ y *ℤ pos 9 +ℤ x) }
+    ensures { x <ℤ pos 0 → result +ℤ pos 1 ≡ pos 0 }
+    ensures { pos 9 ≤ℤ x → result +ℤ pos 1 ≡ pos 0 }
+    ensures { y <ℤ pos 0 → result +ℤ pos 1 ≡ pos 0 }
+    ensures { pos 16 ≤ℤ y → result +ℤ pos 1 ≡ pos 0 }
+{
+    if x < 0 || x >= 9 || y < 0 || y >= 16 {
+        return -1;
+    }
+    y * 9 + x
+}
+
+#[total]
+pub fn burst_points(n: u8) -> u32
+    ensures { 20 < n → result ≡ 0 }
+    ensures { n ≤ 20 → result ≡ 100 * n * n }
+{
+    if n > 20 {
+        return 0;
+    }
+    let count = n as u32;
+    100 * count * count
+}
+
+#[total]
+pub fn echo_row10(h: u16) -> u16
+    ensures { result < 1024 }
+    ensures { (x : ℕ) → x < 10 → specs.test_bit result x ≡ not (specs.test_bit h x) }
+{
+    0x03ff ^ (h & 0x03ff)
+}
+
+#[total]
+pub fn index10(x: i16, y: i16) -> i16
+    ensures { (pos 0 ≤ℤ x) → (x <ℤ pos 10) → (pos 0 ≤ℤ y) → (y <ℤ pos 20) → (pos 0 ≤ℤ result) × (result <ℤ pos 200) × (result ≡ y *ℤ pos 10 +ℤ x) }
+    ensures { x <ℤ pos 0 → result +ℤ pos 1 ≡ pos 0 }
+    ensures { pos 10 ≤ℤ x → result +ℤ pos 1 ≡ pos 0 }
+    ensures { y <ℤ pos 0 → result +ℤ pos 1 ≡ pos 0 }
+    ensures { pos 20 ≤ℤ y → result +ℤ pos 1 ≡ pos 0 }
+{
+    if x < 0 || x >= 10 || y < 0 || y >= 20 {
+        return -1;
+    }
+    y * 10 + x
+}

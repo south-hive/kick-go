@@ -1,0 +1,14 @@
+target/
+node_modules/
+__pycache__/
+verification/bazel-*
+verification/mutant/
+*.zip
+
+/dist/
+/reports/
+/fixtures/
+
+/tools/music/samples/
+/tools/music/*.mp3
+/tools/music/*.wav

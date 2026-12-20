@@ -1,0 +1,12 @@
+{
+  "commit": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
+  "V1": true,
+  "V2": true,
+  "V3": true,
+  "burstPoints": true,
+  "masks10": true,
+  "coordinates10": true,
+  "original": 505,
+  "mutant": 249,
+  "rejected": true
+}

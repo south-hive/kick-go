@@ -1,0 +1,18 @@
+#[total]
+fn next(n: u8) -> u8
+    requires { n < 255 }
+    ensures { result ≡ n + 1 }
+{
+    n + 1
+}
+
+#[unconfined]
+fn main() {
+    println!("Hello, Rattle! 41 + 1 = {}", next(41));
+}
+
+#[test]
+fn boundary_values() {
+    assert_eq!(next(0), 1);
+    assert_eq!(next(254), 255);
+}

@@ -1,0 +1,38 @@
+[
+  {
+    "target": 20,
+    "value": 20,
+    "ticks": 2489,
+    "differences": 0
+  },
+  {
+    "target": 40,
+    "value": 40,
+    "ticks": 4329,
+    "differences": 0
+  },
+  {
+    "target": 100,
+    "value": 100,
+    "ticks": 9377,
+    "differences": 0
+  },
+  {
+    "target": 3000,
+    "value": 3000,
+    "ticks": 3057,
+    "differences": 0
+  },
+  {
+    "target": 5000,
+    "value": 5000,
+    "ticks": 4969,
+    "differences": 0
+  },
+  {
+    "target": 10000,
+    "value": 10000,
+    "ticks": 9121,
+    "differences": 0
+  }
+]

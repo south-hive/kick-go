@@ -1,0 +1,7 @@
+{
+  "name": "rattle-build-tools",
+  "private": true,
+  "dependencies": {
+    "@bazel/bazelisk": "1.28.1"
+  }
+}

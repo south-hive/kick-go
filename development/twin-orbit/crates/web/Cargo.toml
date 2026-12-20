@@ -1,0 +1,19 @@
+[package]
+name = "orbit-web"
+version = "2.0.0"
+edition = "2024"
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+orbit-game = { path = "../game" }
+orbit-rules = { path = "../rules" }
+wasm-bindgen = "=0.2.121"
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"

@@ -1,0 +1,40 @@
+name: Twin Orbit
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Publish the standalone project to Pages
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: rustup toolchain install nightly-2026-08-15 --profile minimal --target wasm32-unknown-unknown
+      - run: rustup override set nightly-2026-08-15
+      - run: cargo install wasm-bindgen-cli --version 0.2.121 --locked
+      - run: make test web
+      - run: npm ci
+      - run: make browser
+      - run: npm run test:online
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: publish

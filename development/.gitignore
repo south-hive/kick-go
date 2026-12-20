@@ -1,0 +1,4 @@
+/upstream
+/.local
+/tools/node_modules
+/experiments/bazel-*
