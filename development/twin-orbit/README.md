@@ -1,6 +1,6 @@
 # 쌍궤도 v1.0 엔진과 검증
 
-[개발 인계](../../docs/twin-orbit-v1.0.md) · [게임 화면](../../web/twin-orbit/) · [온라인 서버](../../server/twin-orbit/) · [검증 결과](evidence/)
+[개발 인계](../../docs/twin-orbit/releases/v1.0.md) · [게임 화면](../../web/twin-orbit/) · [온라인 서버](../../server/twin-orbit/) · [검증 결과](evidence/)
 
 `kick-go` 루트에서 `npm ci`와 `npm start`만으로 실행할 수 있다. 소스를 변경하거나 검증을 재현할 때 아래 단계를 사용한다. 별도 언급이 없으면 이 디렉터리에서 실행한다.
 
@@ -60,7 +60,7 @@ node tools/compare-engines.mjs ../../web/twin-orbit/engine/engine_bg.wasm dist/e
 ```
 
 - `make compare`는 6종 입력을 만들고 Rust, Rattle, 브라우저 결과를 비교한다. Rattle이 없으면 가능한 비교 후 실패로 끝난다. `make record-four`는 7종 입력을 만든다. 7종 비교는 1.0에서 시드 81~100의 시간 상한 도달로 실패한다. 중단과 상태 불일치는 각각 `reports/compare-four.json`, `reports/mismatch-four.json`에서 구분한다.
-- 마지막 명령은 두 묶음의 기록이 모두 필요하다. 시드별로 양쪽 엔진의 모든 틱을 확인한다. 초기 버전의 검증 자료는 [evidence](evidence/)에 따로 보관했다. [판 크기 비교](evidence/board-study.md)도 참고할 수 있다.
+- 마지막 명령은 두 묶음의 기록이 모두 필요하다. 시드별로 양쪽 엔진의 모든 틱을 확인한다. 초기 버전의 검증 자료는 [evidence](evidence/)에 따로 보관했다. [판 크기 비교](../../docs/twin-orbit/design/board-size.md)도 참고할 수 있다.
 - `.orb`는 리틀엔디언 u32 버전·시드·옵션 뒤에 틱당 1P와 2P의 u8 입력을 기록한다. 예를 들어 `cargo run --release --locked -p orbit-game -- replay < ../../web/twin-orbit/game/sample.orb > target/sample.bin`으로 상태 열을 얻는다.
 
 ## 독립 실행판과 음원

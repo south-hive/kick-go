@@ -6,7 +6,7 @@
 
 ## 같은 조각과 같은 AI로 비교
 
-[측정 원자료](size-study.csv) · [실행 도구](../tools/size-study.py) · [자동 플레이](../crates/game/examples/size_study.rs)
+[측정 원자료](../../../development/twin-orbit/evidence/size-study.csv) · [실행 도구](../../../development/twin-orbit/tools/size-study.py) · [자동 플레이](../../../development/twin-orbit/crates/game/examples/size_study.rs)
 
 `make size-study`는 임시 빌드 두 개를 만들고 판 크기만 달리한다. 시드 1~100, 7종 묶음, AI 3단계, 공격과 도구 끄기로 각각 한 판씩 측정했다. 모든 판이 108,000틱 안에 끝났다. 표의 측정값은 시드별 중앙값이다.
 
