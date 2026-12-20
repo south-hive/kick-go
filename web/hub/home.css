@@ -1,3 +1,15 @@
+.projectNote {
+  margin: 0 0 18px;
+  padding: 9px 10px;
+  border-block: 1px solid #d7b87835;
+  background: #d7b87809;
+  color: #e4d7ba;
+  text-align: center;
+  font-size: clamp(12px, 1.2vw, 14px);
+  line-height: 1.6;
+  text-wrap: balance;
+  word-break: keep-all;
+}
 .hub {
   max-width: 1060px;
   margin: auto;

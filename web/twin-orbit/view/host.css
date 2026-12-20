@@ -215,3 +215,22 @@ body:has(dialog[open]) #roseScreen {visibility:hidden}
   #game[data-screen] #p1 {width:min(32vw,18dvh)}
   #game[data-screen] #p0 .info>div {padding-block:1px}
 }
+
+header .projectNote {
+  margin: 0 12px;
+  color: #e2ddff;
+  font-size: clamp(12px, 1vw, 14px);
+  text-align: center;
+  text-shadow: 0 1px 3px #070923;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+.playing .projectNote {display:none}
+@media(max-width:900px) {
+  body:not(.playing) header {flex-wrap:wrap;padding:6px 12px 0}
+  header .projectNote {order:3;width:100%;margin:2px 0 0;font-size:12px}
+  #menu {padding-top:82px}
+}
+@media(max-height:550px) and (orientation:landscape) {
+  #menu {padding-top:72px}
+}
