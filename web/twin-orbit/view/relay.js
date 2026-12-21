@@ -15,6 +15,7 @@ export function relayStage(actor, performance) {
     canvas.remove()
     delete actor.dataset.relay
     delete actor.dataset.relayTime
+    delete actor.dataset.model
     last = -1
   }
   function fallback() {
@@ -49,7 +50,7 @@ export function relayStage(actor, performance) {
       if (video.readyState < 1 || video.seeking) return
       const t = Math.max(0, Math.min(seconds, video.duration - .05))
       const delta = t - video.currentTime
-      if (Math.abs(delta) > .16 && video.readyState >= 1) {
+      if (Math.abs(delta) > (running ? .12 : .009) && video.readyState >= 1) {
         video.currentTime = t
         return
       }
@@ -73,8 +74,13 @@ export function relayStage(actor, performance) {
       if (target === actor) {
         actor.dataset.relay = performance.id
         actor.dataset.relayTime = last.toFixed(3)
+        actor.dataset.model = performance.model
       }
     } catch { fallback() }
   }
-  return { update, stop, pause() { video?.pause() } }
+  return {
+    update, stop, pause() { video?.pause() },
+    get settled() { return !performance || !ctx || failed || !!(last >= 0 && video && !video.seeking) },
+    get failed() { return failed },
+  }
 }

@@ -1,8 +1,8 @@
 import { createStageDirector, options, tracks, durationText } from './stages.js?shuffle=1'
 import { sky } from './space.js?race=1'
 import trackData from '../audio/opening-track.json' with { type:'json' }
-import { createShow } from './show.js?relay=2'
-import { rosePerformance } from '../view/performance.js?relay=2'
+import { createShow } from './show.js?stage=3'
+import { rosePerformance } from '../view/performance.js?stage=3'
 import { soundtrack, prepareTrack, trackSeconds } from '../audio/music.js?race=1'
 
 // Coordinates the three independent presentation channels. Nothing here writes match data.

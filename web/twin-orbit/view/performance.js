@@ -1,5 +1,5 @@
 import trackData from '../audio/opening-track.json' with { type:'json' }
-import { relayStage } from './relay.js?relay=2'
+import { relayStage } from './relay.js?stage=3'
 import { danceFrame, bandFrame } from './dance.js'
 
 // A pre-rendered pose atlas keeps the original Radio model off the game thread.
@@ -15,6 +15,17 @@ export function rosePerformance() {
   arena.append(actor)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const relay = relayStage(actor, trackData.performance)
+  const poster = trackData.performance?.poster
+  if (poster) {
+    const src = new URL(poster,import.meta.url).href
+    actor.style.setProperty('--opening-poster', 'url("' + src + '")')
+    const pilot = document.getElementById('pilot')
+    if (pilot && !reduced.matches) {
+      pilot.parentNode.querySelector('source')?.remove()
+      pilot.classList.add('openingPoster')
+      pilot.src = src
+    }
+  }
   let info, lastFrame, preview
   function lobby(enabled) {
     cancelAnimationFrame(preview)
@@ -66,6 +77,7 @@ export function rosePerformance() {
       actor.dataset.style = style
       lastFrame = null
     }
+    actor.classList.toggle('openingStill', !!poster && relayTime !== null)
     if (relayTime !== null && !reduced.matches) relay.update(actor, relayTime, playing)
     else relay.stop()
     const dance = style === 'pop' ? danceFrame(seconds) : null

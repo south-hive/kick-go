@@ -144,40 +144,31 @@ test('공연과 영상 모드에서 재생, 일시정지, 영상 변경과 기�
   await expect(page.locator('#roseScreen')).toBeHidden();
 });
 
-test('장미 신사 공연은 영상 시각을 따라 후렴과 자유 춤을 오간다',async ({page})=>{
-  await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({
-    contentType:'text/javascript',body:`window.YT={Player:class {
-      constructor(name,opt){
-        this.events=opt.events; this.state=-1; window.when=0; window.clip=opt.videoId;
-        document.getElementById(name).replaceWith(document.createElement('iframe'));
-        setTimeout(()=>this.events.onReady(),5)
-      }
-      setVolume(v){window.volume=v}getVolume(){return window.volume}
-      getCurrentTime(){return window.when}seekTo(t){window.when=t}unMute(){}
-      getPlayerState(){return this.state}
-      pauseVideo(){this.state=2;this.events.onStateChange({data:2})}
-      playVideo(){this.state=1;this.events.onStateChange({data:1})}
-    }};window.onYouTubeIframeAPIReady()`}));
-  await page.goto('/twin-orbit/');
+test('공연만 보기에서도 대전의 MP3와 장미 신사 무대를 공유한다',async ({page})=>{
+  const track = require('../../web/twin-orbit/audio/opening-track.json');
+  const fixture = require('node:path').resolve(__dirname,'../../web/twin-orbit/audio/tracks/night.mp3');
+  const requests=[];
+  page.on('request',r=>requests.push(r.url()));
+  await page.route('**/audio/opening-track.json',r=>r.fulfill({json:{...track,source:'https://music.example/first.mp3'}}));
+  await page.route('https://music.example/first.mp3',r=>r.fulfill({path:fixture,contentType:'audio/mpeg'}));
+  await page.goto('/twin-orbit/?concert=lovesick');
+  const revision=await page.locator('body').getAttribute('data-concert');
   await page.click('.soloLink');
   const actor=page.locator('#solo');
+  await expect(page.locator('body')).toHaveAttribute('data-concert',revision);
   await page.click('#play');
-  expect(await page.evaluate(()=>[window.clip,window.volume])).toEqual(['blkJjO2QoIs',70]);
-  await expect(actor).toHaveAttribute('data-part','free');
-  const pixel=()=>actor.evaluate(el=>el.toDataURL());
-  const initial=await pixel();
-  await page.click('#hook');
-  await expect(actor).toHaveAttribute('data-part','hook');
-  expect((await pixel())===initial).toBe(false);
+  const music=page.locator('#roseAudio');
+  await expect(music).toHaveAttribute('src','https://music.example/first.mp3');
+  await expect.poll(()=>music.evaluate(el=>el.currentTime)).toBeGreaterThan(.01);
+  await expect(page.locator('#play')).toContainText('일시정지');
   await page.click('#play');
   await expect(page.locator('#status')).toHaveText('일시정지');
-  await page.click('#play');
-  for (const [seconds,part] of [[90,'free'],[103.5,'hook'],[132,'free'],[150.4,'hook'],[172,'free']]) {
-    await page.evaluate(t=>{window.when=t},seconds);
-    await expect(actor).toHaveAttribute('data-part',part);
-  }
+  await page.click('#mute');
+  expect(await music.evaluate(el=>el.muted)).toBe(true);
   await page.click('#reset');
-  await expect(actor).toHaveAttribute('data-part','free');
+  await expect.poll(()=>music.evaluate(el=>el.paused)).toBe(false);
+  await expect(page.locator('iframe')).toHaveCount(0);
+  expect(requests.filter(url=>/youtube|ytimg|googlevideo|rose-show-/.test(url))).toEqual([]);
   for (const [width,height] of [[390,844],[1280,800],[844,390]]) {
     await page.setViewportSize({width,height});
     const size=await actor.boundingBox();

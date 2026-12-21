@@ -1,5 +1,5 @@
 import trackData from '../audio/opening-track.json' with { type:'json' }
-import { openingAudio } from '../audio/opening.js?bgm=1'
+import { openingAudio, concertAudio, motionTime } from '../audio/opening.js?stage=3'
 export const mv = 'pe-rk1ekb4w'
 export const practice = 'blkJjO2QoIs'
 const valid = id => /^[a-zA-Z0-9_-]{11}$/.test(id)
@@ -134,12 +134,10 @@ export function createShow({ preferences, save, isPlaying, isAudible, fallback, 
     active = true
     if (first && choice === 'dance') {
       if (!bgm()) return error(job)
-      media = new Audio()
-      media.id = 'roseAudio'
-      media.volume = trackData.volume
-      media.onended = () => { if (job === generation) ended() }
-      media.onerror = () => error(job)
-      media.src = bgm()
+      media = concertAudio(trackData,bgm(),{
+        ended: () => { if (job === generation) ended() },
+        failed: () => error(job),
+      })
       screen.append(media)
       return
     }
@@ -190,8 +188,7 @@ export function createShow({ preferences, save, isPlaying, isAudible, fallback, 
     get concert() { return concert },
     get relayTime() {
       if (!opening || !active || choice !== 'dance') return null
-      if (!media || !trackData.performance) return null
-      return Math.abs(media.duration - trackData.seconds) < .65 ? media.currentTime : null
+      return motionTime(trackData,media)
     },
     get selected() { return choice === 'video' && !!(file || (id !== mv && id !== practice)) },
     get enabled() { return choice !== 'off' },

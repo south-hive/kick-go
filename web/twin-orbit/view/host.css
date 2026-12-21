@@ -238,6 +238,8 @@ header .projectNote {
 /* The private source model stays in the studio. Only the silent performance
    occupies this transparent layer, using the existing inter-board rectangle. */
 .roseRelay {display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.arena #roseActor.openingStill:not([data-relay]) {background-image:var(--opening-poster);background-size:contain;background-repeat:no-repeat;background-position:center!important}
+#pilot.openingPoster{aspect-ratio:800/738;object-fit:contain}
 .arena #roseActor[data-relay] {background-image:none}
 .roseStage .roseRelay {left:50%;top:-4%;transform:translateX(-50%);width:auto;height:102%}
 .roseStage:has(.roseRelay) picture {visibility:hidden}

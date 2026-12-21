@@ -1,0 +1,12 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { readFile } = require('node:fs/promises')
+const { join } = require('node:path')
+const lock = require('../../resources-lock.json')
+test('opening music, lobby and solo performance belong to one resources release', async()=>{
+  const {verify,checkFiles}=await import('../../scripts/import-performance.mjs')
+  assert.equal(await verify(),lock.tag)
+  const read=name=>readFile(join(__dirname,'../../web/twin-orbit',name==='opening-track.json'?'audio':'view',name))
+  await assert.rejects(checkFiles(name=>name.endsWith('.png')?Buffer.from('stale poster'):read(name),lock.tag),/mixed release/)
+  await assert.rejects(checkFiles(read,'../untrusted'),/Expected concert/)
+})

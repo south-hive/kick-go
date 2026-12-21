@@ -1,76 +1,135 @@
-import { youtube, practice, mv } from '../stages/show.js'
-import { danceFrame, firstHook } from '../view/dance.js'
+import track from '../audio/opening-track.json' with {type:'json'}
+import {savedRecording, concertAudio, motionTime} from '../audio/opening.js?stage=3'
+import {relayStage} from '../view/relay.js?stage=3'
 
 const $ = id => document.getElementById(id)
-const withMV = new URLSearchParams(location.search).get('clip') === 'mv'
-const offset = withMV ? 3 : 0
-if (withMV) {
-  $('alternate').href = './rose.html'
-  $('alternate').textContent = '안무 영상으로 전환'
-}
-const canvas = $('solo')
-const context = canvas.getContext('2d')
+const show = track.performance
+const clock = seconds => [Math.floor(seconds/60),Math.floor(seconds%60)].map(x=>String(x).padStart(2,'0')).join(':')
 const message = text => { if ($('status').textContent !== text) $('status').textContent = text }
-const sheets = ['free','show-0','show-1'].map(name => {
-  const img = new Image()
-  img.src = './view/rose-' + name + '.png'
-  return img
-})
-const art = Promise.all(sheets.map(image=>image.decode()))
-let player, animation, previous = -1
-function draw(time) {
-  const { hook, frame } = danceFrame(time + offset)
-  const id = hook ? 64 + frame : frame
-  if (id === previous) return
-  previous = id
-  canvas.dataset.part = hook ? 'hook' : 'free'
-  const { width, height } = canvas
-  context.clearRect(0,0,width,height)
-  context.drawImage(sheets[Math.floor(id/64)], (id%8)*width, Math.floor(id%64/8)*height,
-    width, height, 0, 0, width, height)
+const stage = $('solo')
+const relay = relayStage(stage,show)
+const cues = show?.cues || []
+let media,failed=false,raf,finishing=false,loaded=false
+$('title').textContent=track.title
+$('artist').textContent=track.artist+'  ×  '+(show?.actor || '장미 신사')
+document.title=track.title+' · '+$('artist').textContent
+stage.setAttribute('aria-label',$('artist').textContent+' 공연')
+if(show?.poster)$('poster').src=new URL('../view/'+show.poster,import.meta.url)
+$('length').textContent=clock(track.seconds)
+$('time').max=track.seconds
+$('source').textContent='쌍궤도  /  첫 곡'
+document.body.dataset.release=track.release
+document.body.dataset.concert=track.revision||track.id
+function position(seconds) {
+  $('at').textContent=clock(seconds)
+  $('time').value=seconds
+  $('time').style.setProperty('--pos',seconds/Number($('time').max)*100+'%')
+  for(const cue of cues) {
+    const active=seconds>=cue.seconds && seconds<cue.seconds+6
+    $(cue.id).classList.toggle('active',active)
+  }
+}
+function blocked() {
+  failed=true
+  message('음원을 열 수 없습니다. 게임에서 음원을 선택해 주세요.')
+  relay.pause()
+  for(const b of document.querySelectorAll('button')) b.disabled=true
+  $('time').disabled=true
 }
 function update() {
-  const seconds = player.getCurrentTime()
-  draw(seconds)
-  message(canvas.dataset.part === 'hook' ? '후렴　·　장미 신사의 16박 포인트 안무' : '자유 댄스　·　장미 신사')
-  animation = requestAnimationFrame(update)
+  cancelAnimationFrame(raf)
+  if(!media||failed)return
+  const active=!media.paused&&!media.ended&&!media.seeking
+  const seconds=media.currentTime,t=motionTime(track,media)
+  position(seconds)
+  if(t!==null)relay.update(stage,t,active)
+  else if(!loaded&&show)relay.update(stage,0,false)
+  if(active){
+    const cue=cues.find(c=>seconds>=c.seconds && seconds<c.seconds+6)
+    message(!show||t===null?'음악 재생 중':relay.failed?'안무 미지원 · 음악 재생 중':cue?.title || '공연 중')
+  }
+  if(active||media.seeking||((t!==null||!loaded)&&!relay.settled))raf=requestAnimationFrame(update)
 }
-function play(start) {
-  if (typeof start === 'number') player.seekTo(start,true)
-  player.unMute()
-  if (player.getVolume() === 0) player.setVolume(65)
-  player.playVideo()
-}
-function unavailable() {
-  cancelAnimationFrame(animation)
-  message('공식 영상을 불러오지 못했습니다. 인터넷 연결과 YouTube 재생 설정을 확인해 주세요.')
-}
-art.then(()=>draw(0)).catch(unavailable)
-Promise.all([youtube(), art]).then(([YT])=>{
-  player = new YT.Player('player', {
-    width:'100%',height:'100%',videoId:withMV ? mv : practice,
-    playerVars:{playsinline:1,origin:location.origin,rel:0},
-    events:{
-      onReady() {
-        player.setVolume(70)
-        $('play').onclick = () => player.getPlayerState() === 1 ? player.pauseVideo() : play()
-        $('reset').onclick = () => play(0)
-        $('hook').onclick = () => play(firstHook-offset)
-        for(const button of document.querySelectorAll('button')) button.disabled = false
-        message('공연 시작을 누르면 노래와 춤이 함께 시작됩니다.')
-      },
-      onStateChange({ data }) {
-        cancelAnimationFrame(animation)
-        $('play').textContent = data === 1 ? 'Ⅱ 일시정지' : data === 2 ? '▶ 이어보기' : '▶ 공연 시작'
-        if (data === 1) update()
-        else if (data === 0) message('함께해 주셔서 고맙습니다. 장미 신사였습니다.')
-        else if (data === 2) { draw(player.getCurrentTime()); message('일시정지') }
-        else if (data === 3) message('영상을 불러오는 중입니다.')
-      },
-      onError:unavailable,
-    },
+function start(time) {
+  if(!media||failed)return
+  if(Number.isFinite(time))media.currentTime=time
+  finishing=false
+  media.play().catch(error=>{
+    if(error.name==='AbortError')return
+    if(error.name==='NotAllowedError')message('공연 시작을 눌러 주세요.')
+    else blocked()
   })
-  document.addEventListener('visibilitychange',()=>{
-    if (document.hidden && player.getPlayerState?.() === 1) player.pauseVideo()
+  update()
+}
+for(const cue of cues){
+  const button=document.createElement('button'),time=document.createElement('time')
+  button.id=cue.id
+  button.disabled=true
+  time.textContent=clock(cue.seconds)
+  button.append(time,cue.title)
+  button.onclick=()=>start(cue.seconds)
+  $('cues').append(button)
+  const mark=document.createElement('i')
+  mark.style.left=cue.seconds/track.seconds*100+'%'
+  $('pins').append(mark)
+}
+$('time').disabled=true
+async function setup(){
+  const file=await savedRecording(track)
+  const url=file?URL.createObjectURL(file):track.source
+  if(!url)return blocked()
+  if(file){
+    $('source').textContent='쌍궤도  /  내 음원'
+    addEventListener('pagehide',e=>{if(!e.persisted)URL.revokeObjectURL(url)})
+  }
+  media=concertAudio(track,url,{failed:blocked,ended:()=>{
+    finishing=true
+    $('play').textContent='▶　다시 보기'
+    message('공연이 끝났습니다.')
+    update()
+  }})
+  document.body.append(media)
+  media.onloadedmetadata=()=>{
+    loaded=true
+    $('time').max=media.duration
+    $('length').textContent=clock(media.duration)
+    $('time').disabled=false
+    for(const c of cues)$(c.id).disabled=motionTime(track,media)===null
+    if(motionTime(track,media)===null){relay.stop();$('cues').hidden=true}
+    if(media.paused)message('재생 준비 완료')
+    update()
+  }
+  media.onplaying=()=>{
+    $('play').textContent='Ⅱ　일시정지'
+    update()
+  }
+  media.onpause=()=>{
+    if(!media.ended&&!finishing){
+      $('play').textContent='▶　이어 보기'
+      message('일시정지')
+    }
+    update()
+  }
+  media.onseeking=media.onseeked=update
+  $('play').onclick=()=>media.paused?start(media.ended?0:undefined):media.pause()
+  $('reset').onclick=()=>start(0)
+  $('mute').onclick=()=>{
+    media.muted=!media.muted
+    $('mute').setAttribute('aria-pressed',media.muted)
+    $('mute').setAttribute('aria-label',$('mute').title=media.muted?'소리 켜기':'음소거')
+  }
+  $('time').oninput=()=>{media.currentTime=Number($('time').value);update()}
+  $('play').disabled=$('reset').disabled=false
+  message('버튼을 누르면 음악과 춤이 시작됩니다.')
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden)media.pause() })
+  document.addEventListener('keydown',e=>{
+    if(e.target.matches('button,input')||e.altKey||e.metaKey||e.ctrlKey)return
+    if(e.code==='Space'){e.preventDefault();$('play').click()}
+    if(['ArrowLeft','ArrowRight'].includes(e.code)){
+      e.preventDefault()
+      media.currentTime=Math.min(track.seconds,Math.max(0,media.currentTime+(e.code==='ArrowLeft'?-5:5)))
+    }
   })
-}).catch(unavailable)
+  update()
+}
+setup().catch(blocked)

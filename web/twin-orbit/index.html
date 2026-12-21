@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="./view/style.css?records=1" />
     <link rel="stylesheet" href="./view/race.css" />
     <link rel="stylesheet" href="./view/launcher.css?v=1.0" />
-    <link rel="stylesheet" href="./view/host.css?relay=2" />
+    <link rel="stylesheet" href="./view/host.css?stage=3" />
   </head>
   <body>
     <canvas id="space" aria-hidden="true"></canvas>
@@ -63,7 +63,7 @@
           <div class="roseActions">
             <button type="button" id="openingPick" title="이 브라우저에만 저장됩니다">♫ 음원 선택</button>
             <button type="button" id="openingRemove" aria-label="저장한 음원 삭제" title="저장한 음원 삭제" hidden>×</button>
-            <a class="soloLink" href="./rose.html">▶ 공연만 보기</a>
+            <a class="soloLink" href="./rose.html?stage=3">▶ 공연만 보기</a>
           </div>
         </div>
       </aside>
@@ -190,6 +190,6 @@
     </main>
     <dialog id="dialog" class="panel"><div id="content"></div></dialog>
     <script src="../shared/config.js"></script>
-    <script type="module" src="./app/game.js?relay=2"></script>
+    <script type="module" src="./app/game.js?stage=3"></script>
   </body>
 </html>

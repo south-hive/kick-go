@@ -1,3 +1,4 @@
+import trackData from '../audio/opening-track.json' with { type:'json' }
 import happy from '../audio/happy-score.js'
 import { composition } from '../audio/stage-scores.js?race=1'
 import { tracks, stages, durationText } from '../stages/stages.js?race=1'
@@ -5,6 +6,12 @@ import { prepareTrack } from '../audio/music.js?race=1'
 import { sky } from '../stages/space.js?race=1'
 
 const $ = (id) => document.getElementById(id)
+const concert = document.querySelector('.concertLink')
+concert.textContent = '♫ ' + trackData.title
+if (trackData.performance?.poster) {
+  const portrait = document.querySelector('img[alt="장미 신사"]')
+  if (portrait) portrait.src = new URL('../view/' + trackData.performance.poster, import.meta.url).href
+}
 const keys = $('keys').getContext('2d')
 const slider = $('position'),
   button = $('play')

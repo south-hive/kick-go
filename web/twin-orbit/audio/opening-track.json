@@ -1,17 +1,50 @@
 {
   "schema": 1,
+  "release": "concert-v1.0.0",
   "id": "lovesick",
+  "revision": "lovesick-lee-v1",
   "title": "Lovesick",
   "artist": "채령",
   "source": "https://raw.githubusercontent.com/south-hive/kick-go/media/lovesick-preview/lovesick.mp3",
   "credit": "https://www.melon.com/song/detail.htm?songId=603858068",
   "seconds": 190.1715,
   "volume": 0.36,
+  "audioSha256": "ad7281026875242d9a6e0a8bac2502144f807347f1392389aa68850c80d85834",
   "performance": {
     "id": "lee-35",
     "file": "./lovesick-lee-v1.webm",
     "preview": 104,
     "width": 234,
-    "height": 288
+    "height": 288,
+    "actor": "장미 신사",
+    "model": "rose-v1-lee",
+    "preset": 1,
+    "head": 80,
+    "glasses": true,
+    "fps": 24,
+    "poster": "./lovesick-lee-v1.png",
+    "posterAt": 108.6,
+    "sha256": "0a5f8f844610c14518aa9b016186293d8a3da904f17b96240569031b8966d9a7",
+    "posterSha256": "a9d87cc857b0d169a7c507fb9821c21360510758f285414aeac3c59a3d3e3b6e",
+    "motion": "lovesick-v1",
+    "motionSha256": "f28e4970a7a59e4c0dbdf7dc3c0db3a10e7111cc64d11c96dd7a2e050fb2e133",
+    "timingSha256": "ca20c635ab546dd985c462fa3148367662565aadf5a47bc7f304cca103d167a2",
+    "cues": [
+      {
+        "id": "kneel",
+        "seconds": 38,
+        "title": "무릎 동작"
+      },
+      {
+        "id": "hook",
+        "seconds": 105,
+        "title": "장미 포인트"
+      },
+      {
+        "id": "finale",
+        "seconds": 150.4,
+        "title": "마지막 후렴"
+      }
+    ]
   }
 }

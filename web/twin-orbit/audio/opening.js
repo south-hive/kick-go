@@ -18,6 +18,8 @@ function recording(key, action, file) {
 }
 
 export function openingAudio(onSelect, source, track) {
+  document.body.dataset.release = track.release
+  document.body.dataset.concert = track.revision || track.id
   const idle = source ? '대전 시작 시 배경음악 자동 재생' : '음원이 없으면 기본 음악으로 시작해요.'
   const $ = id => document.getElementById(id)
   const input = $('openingFile')
@@ -40,7 +42,7 @@ export function openingAudio(onSelect, source, track) {
     status.textContent = url ? '첫 곡 준비 완료 · 이 브라우저에 저장됨' : idle
     status.title = filename
   }
-  recording(track.id, 'get').then(file => {
+  savedRecording(track).then(file => {
     if (file && !revision) update(file)
   }).catch(() => {}) // Private browsing may disable IndexedDB.
 
@@ -83,4 +85,27 @@ export function openingAudio(onSelect, source, track) {
     get url() { return url },
     get filename() { return filename },
   }
+}
+
+// Both players resolve the same browser override, audio clock and silent take.
+export function savedRecording(track) {
+  return recording(track.id, 'get').catch(() => null)
+}
+
+export function concertAudio(track, src, {ended, failed} = {}) {
+  const media = new Audio()
+  media.id = 'roseAudio'
+  media.volume = track.volume
+  media.preload = 'auto'
+  media.onended = ended || null
+  media.onerror = failed || null
+  media.dataset.track = track.id
+  media.src = src
+  return media
+}
+
+export function motionTime(track, media) {
+  if (!track.performance || !media || Math.abs(media.duration - track.seconds) >= .65 ||
+      !Number.isFinite(media.duration)) return null
+  return media.currentTime
 }
