@@ -1,7 +1,8 @@
 import { createStageDirector, options, tracks, durationText } from './stages.js?shuffle=1'
 import { sky } from './space.js?race=1'
-import { createShow } from './show.js?relay=1'
-import { rosePerformance } from '../view/performance.js?relay=1'
+import trackData from '../audio/opening-track.json' with { type:'json' }
+import { createShow } from './show.js?relay=2'
+import { rosePerformance } from '../view/performance.js?relay=2'
 import { soundtrack, prepareTrack, trackSeconds } from '../audio/music.js?race=1'
 
 // Coordinates the three independent presentation channels. Nothing here writes match data.
@@ -21,13 +22,13 @@ export function createPresentation({ preferences, save, getAudio, isAudible, isP
     fallback() {
       if (opening) {
         shuffle()
-        stage.title = 'Lovesick을 재생할 수 없어 기본 음악을 재생합니다.'
+        stage.title = '첫 곡을 재생할 수 없어 기본 음악을 재생합니다.'
       } else play(director.scene.music, false)
     },
   })
   function play(track, reset) {
     if (reset || !isPlaying()) perform.pause()
-    const external = show.use(opening ? 'lovesick' : track, reset)
+    const external = show.use(opening ? 'opening' : track, reset)
     return soundtrack(getAudio(), isAudible() && !external, reset, track).catch(console.error)
   }
   const director = createStageDirector({
@@ -43,8 +44,8 @@ export function createPresentation({ preferences, save, getAudio, isAudible, isP
     music: play,
     label(scene, changed) {
       if (opening) {
-        stage.textContent = '♫ Lovesick ›'
-        stage.title = '채령 · Lovesick　다음 곡으로'
+        stage.textContent = '♫ ' + trackData.title + ' ›'
+        stage.title = trackData.artist + ' · ' + trackData.title + '　다음 곡으로'
         return
       }
       if (changed) started = elapsed
@@ -62,7 +63,7 @@ export function createPresentation({ preferences, save, getAudio, isAudible, isP
     repaint()
   }
   function songText() {
-    if (opening) return '♪　채령 · Lovesick　/　장미 신사'
+    if (opening) return '♪　' + trackData.artist + ' · ' + trackData.title + '　/　장미 신사'
     const track = tracks[director.scene.music]
     if (show.selected && director.scene.music === 'coast') return '♫　' + show.title
     return '♫　' + track.title + ' · ' + track.style + ' · ' + durationText(track.seconds)

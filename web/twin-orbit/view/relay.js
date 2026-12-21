@@ -1,10 +1,10 @@
 // Transparent render of the original Rose Gentleman, baked in recording time.
 // The video has no sound. Its clock always follows the selected player and is
 // never read by the simulation, the network adapter or the replay recorder.
-export function relayStage(actor) {
+export function relayStage(actor, performance) {
   const canvas = document.createElement('canvas')
-  canvas.width = 234
-  canvas.height = 288
+  canvas.width = performance?.width || 1
+  canvas.height = performance?.height || 1
   canvas.setAttribute('aria-hidden', 'true')
   canvas.className = 'roseRelay'
   const ctx = canvas.getContext('2d', { alpha:true })
@@ -28,7 +28,7 @@ export function relayStage(actor) {
     video.disablePictureInPicture = true
     video.onerror = fallback
     // Blob URLs also seek on static hosts without byte-range support.
-    fetch(new URL('./lovesick-lee-v1.webm', import.meta.url))
+    fetch(new URL(performance.file, import.meta.url))
       .then(response => {
         if (!response.ok) throw Error('Stage HTTP ' + response.status)
         return response.blob()
@@ -43,7 +43,7 @@ export function relayStage(actor) {
       }).catch(fallback)
   }
   function update(target, seconds, running) {
-    if (failed || !ctx || !Number.isFinite(seconds)) return
+    if (!performance || failed || !ctx || !Number.isFinite(seconds)) return
     try {
       if (!video) prepare()
       if (video.readyState < 1 || video.seeking) return
@@ -71,7 +71,7 @@ export function relayStage(actor) {
       }
       if (canvas.parentNode !== target) target.append(canvas)
       if (target === actor) {
-        actor.dataset.relay = 'lee-35'
+        actor.dataset.relay = performance.id
         actor.dataset.relayTime = last.toFixed(3)
       }
     } catch { fallback() }

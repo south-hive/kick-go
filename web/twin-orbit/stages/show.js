@@ -1,4 +1,5 @@
-import { openingAudio } from '../audio/opening.js'
+import trackData from '../audio/opening-track.json' with { type:'json' }
+import { openingAudio } from '../audio/opening.js?bgm=1'
 export const mv = 'pe-rk1ekb4w'
 export const practice = 'blkJjO2QoIs'
 const valid = id => /^[a-zA-Z0-9_-]{11}$/.test(id)
@@ -44,12 +45,12 @@ export function createShow({ preferences, save, isPlaying, isAudible, fallback, 
   const mode = query.get('show') || preferences.openingMode
   let choice = !concert && mode === 'video' ? 'video' : 'dance'
   let id = valid(preferences.clip) ? preferences.clip : mv
+  const source = concert && trackData.source
   const audio = openingAudio(() => {
     choice = 'dance'
     save({openingMode: choice, clip: id})
-  })
-  if (concert) $('openingStatus').textContent = '음원 선택 또는 대전 시작 시 YouTube 공연 재생'
-  const guestVideo = () => concert && choice === 'dance' && !audio.url
+  }, source, trackData)
+  const bgm = () => audio.url || source
   let opening = false
   let player, ready, file, media, generation = 0, active = false, failed = false
   const screen = document.createElement('section')
@@ -128,16 +129,17 @@ export function createShow({ preferences, save, isPlaying, isAudible, fallback, 
   }
   function start() {
     const first = opening
-    const clip = first && guestVideo() ? 'XvISxn5u8jk' : first && id !== practice ? mv : id
+    const clip = first && id !== practice ? mv : id
     const job = ++generation
     active = true
-    if (first && choice === 'dance' && audio.url) {
+    if (first && choice === 'dance') {
+      if (!bgm()) return error(job)
       media = new Audio()
       media.id = 'roseAudio'
-      media.volume = .36
+      media.volume = trackData.volume
       media.onended = () => { if (job === generation) ended() }
       media.onerror = () => error(job)
-      media.src = audio.url
+      media.src = bgm()
       screen.append(media)
       return
     }
@@ -152,7 +154,7 @@ export function createShow({ preferences, save, isPlaying, isAudible, fallback, 
       $('space').after(media)
       return
     }
-    $('game').dataset.screen = first && guestVideo() ? 'video' : choice
+    $('game').dataset.screen = choice
     screen.hidden = false
     const mount = document.createElement('div')
     const note = document.createElement('small')
@@ -184,12 +186,12 @@ export function createShow({ preferences, save, isPlaying, isAudible, fallback, 
     }).catch(() => error(job))
   }
   return {
-    get available() { return choice === 'video' || !!audio.url || guestVideo() },
+    get available() { return choice === 'video' || !!bgm() },
     get concert() { return concert },
     get relayTime() {
       if (!opening || !active || choice !== 'dance') return null
-      if (media) return Math.abs(media.duration - 190.1715) < .65 ? media.currentTime : null
-      return ready && guestVideo() ? player.getCurrentTime() : null
+      if (!media || !trackData.performance) return null
+      return Math.abs(media.duration - trackData.seconds) < .65 ? media.currentTime : null
     },
     get selected() { return choice === 'video' && !!(file || (id !== mv && id !== practice)) },
     get enabled() { return choice !== 'off' },
@@ -203,7 +205,7 @@ export function createShow({ preferences, save, isPlaying, isAudible, fallback, 
     },
     get title() { return file?.name || (id === mv || id === practice ? '채령 · Lovesick' : 'YouTube') },
     use(track,reset) {
-      const first = track === 'lovesick'
+      const first = track === 'opening'
       const useMedia = first || (track === 'coast' && this.selected)
       if (first && reset && choice === 'off') choice = 'dance'
       if (reset || !useMedia || first !== opening) { clear(); failed = false }
@@ -213,7 +215,7 @@ export function createShow({ preferences, save, isPlaying, isAudible, fallback, 
       sync()
       return true
     },
-    settings: `<details class="concert"><summary>장미 신사의 무대 · Lovesick</summary>
+    settings: `<details class="concert"><summary>장미 신사의 무대</summary>
       <label>공연 모드<select id="roseMode">
         <option value="off">현재 공연 건너뛰기</option>
         <option value="dance">1　음악만 · 장미 신사 댄스</option>
@@ -242,7 +244,8 @@ export function createShow({ preferences, save, isPlaying, isAudible, fallback, 
         $('audioNote').hidden = choice !== 'dance'
         $('audioNote').textContent = audio.url
           ? '첫 곡 · ' + audio.filename + '　/　시작 화면에서 변경하거나 삭제할 수 있습니다.'
-          : '시작 화면의 음원 선택에서 Lovesick 파일을 지정하세요. 파일이 없으면 내장곡을 재생합니다.'
+          : source ? '첫 곡 · ' + trackData.title + '　/　대전 시작과 함께 배경음악이 재생됩니다.'
+          : '시작 화면에서 음원을 지정하세요. 파일이 없으면 내장곡을 재생합니다.'
         url.hidden = clip.value !== 'other'
         input.hidden = clip.value !== 'file'
         $('roseNote').textContent = clip.value === 'file'

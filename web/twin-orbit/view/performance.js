@@ -1,4 +1,5 @@
-import { relayStage } from './relay.js'
+import trackData from '../audio/opening-track.json' with { type:'json' }
+import { relayStage } from './relay.js?relay=2'
 import { danceFrame, bandFrame } from './dance.js'
 
 // A pre-rendered pose atlas keeps the original Radio model off the game thread.
@@ -13,17 +14,17 @@ export function rosePerformance() {
   actor.setAttribute('aria-label','장미 신사')
   arena.append(actor)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const relay = relayStage(actor)
+  const relay = relayStage(actor, trackData.performance)
   let info, lastFrame, preview
   function lobby(enabled) {
     cancelAnimationFrame(preview)
     relay.stop()
-    if (!enabled || reduced.matches) return
+    if (!enabled || !trackData.performance || reduced.matches) return
     const box = document.querySelector('#roseIntro .roseStage')
     const start = performance.now()
     function loop(now) {
       if (reduced.matches) { relay.stop(); return }
-      relay.update(box, (104 + (now-start)/1000) % 190.1715, true)
+      relay.update(box, (trackData.performance.preview + (now-start)/1000) % trackData.seconds, true)
       preview = requestAnimationFrame(loop)
     }
     loop(start)

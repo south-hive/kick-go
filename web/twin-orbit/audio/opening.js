@@ -1,6 +1,6 @@
 // Store a single user-selected recording in this browser, outside preferences,
 // replays and the game server. Storage failures still allow session playback.
-function recording(action, file) {
+function recording(key, action, file) {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('twin-orbit-music', 1)
     request.onupgradeneeded = () => request.result.createObjectStore('songs')
@@ -9,7 +9,7 @@ function recording(action, file) {
       const db = request.result
       const tx = db.transaction('songs', action === 'get' ? 'readonly' : 'readwrite')
       const songs = tx.objectStore('songs')
-      const result = action === 'put' ? songs.put(file, 'lovesick') : songs[action]('lovesick')
+      const result = action === 'put' ? songs.put(file, key) : songs[action](key)
       tx.oncomplete = () => resolve(result.result)
       tx.onabort = () => reject(tx.error)
       db.close()
@@ -17,23 +17,30 @@ function recording(action, file) {
   })
 }
 
-export function openingAudio(onSelect) {
+export function openingAudio(onSelect, source, track) {
+  const idle = source ? '대전 시작 시 배경음악 자동 재생' : '음원이 없으면 기본 음악으로 시작해요.'
   const $ = id => document.getElementById(id)
   const input = $('openingFile')
   const pick = $('openingPick')
   const remove = $('openingRemove')
   const status = $('openingStatus')
+  const label = $('openingCredit')
+  label.textContent = track.artist + ' · ' + track.title + (track.credit ? ' ↗' : '')
+  if (track.credit) label.href = track.credit
+  input.setAttribute('aria-label', track.title + ' 음원')
+  status.textContent = idle
+  pick.textContent = source ? '♫ 내 음원으로 변경' : '♫ 음원 선택'
   let url, revision = 0, filename = ''
   function update(file) {
     if (url) URL.revokeObjectURL(url)
     url = file && URL.createObjectURL(file)
     filename = file?.name || ''
-    pick.textContent = url ? '♫ 음원 변경' : '♫ 음원 선택'
+    pick.textContent = url ? '♫ 음원 변경' : source ? '♫ 내 음원으로 변경' : '♫ 음원 선택'
     remove.hidden = !url
-    status.textContent = url ? '첫 곡 준비 완료 · 이 브라우저에 저장됨' : '음원이 없으면 기본 음악으로 시작해요.'
+    status.textContent = url ? '첫 곡 준비 완료 · 이 브라우저에 저장됨' : idle
     status.title = filename
   }
-  recording('get').then(file => {
+  recording(track.id, 'get').then(file => {
     if (file && !revision) update(file)
   }).catch(() => {}) // Private browsing may disable IndexedDB.
 
@@ -59,8 +66,8 @@ export function openingAudio(onSelect) {
     if (file) onSelect()
     status.textContent = file ? '음원 저장 중…' : '음원 해제 중…'
     try {
-      await recording(file ? 'put' : 'delete', file)
-      if (job === revision) status.textContent = file ? '첫 곡 준비 완료 · 이 브라우저에 저장됨' : '음원이 없으면 기본 음악으로 시작해요.'
+      await recording(track.id, file ? 'put' : 'delete', file)
+      if (job === revision) status.textContent = file ? '첫 곡 준비 완료 · 이 브라우저에 저장됨' : idle
     } catch {
       if (job === revision) status.textContent = file ? '첫 곡 준비 완료 · 이 탭에서만 재생' : '이 탭에서 해제됨 · 저장소 삭제 실패'
     }

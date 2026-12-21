@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="./view/style.css?records=1" />
     <link rel="stylesheet" href="./view/race.css" />
     <link rel="stylesheet" href="./view/launcher.css?v=1.0" />
-    <link rel="stylesheet" href="./view/host.css?relay=1" />
+    <link rel="stylesheet" href="./view/host.css?relay=2" />
   </head>
   <body>
     <canvas id="space" aria-hidden="true"></canvas>
@@ -57,9 +57,9 @@
         <div class="roseCard">
           <small>ON AIR</small><strong>장미 신사</strong>
           <button type="button" id="roseVoice" aria-label="장미 신사 한국어 음성 중계" hidden>음성 꺼짐</button>
-          <p>첫 곡　<a href="https://www.melon.com/song/detail.htm?songId=603858068" target="_blank" rel="noopener" title="멜론에서 원곡 보기">채령 · <em>Lovesick</em> ↗</a></p>
-          <span id="openingStatus" role="status">음원이 없으면 기본 음악으로 시작해요.</span>
-          <input type="file" id="openingFile" accept="audio/*,.mp3,.flac,.m4a,.ogg,.wav" aria-label="Lovesick 음원" hidden>
+          <p>첫 곡　<a id="openingCredit" target="_blank" rel="noopener" title="원곡 보기"></a></p>
+          <span id="openingStatus" role="status">첫 곡 준비 중…</span>
+          <input type="file" id="openingFile" accept="audio/*,.mp3,.flac,.m4a,.ogg,.wav" aria-label="첫 곡 음원" hidden>
           <div class="roseActions">
             <button type="button" id="openingPick" title="이 브라우저에만 저장됩니다">♫ 음원 선택</button>
             <button type="button" id="openingRemove" aria-label="저장한 음원 삭제" title="저장한 음원 삭제" hidden>×</button>
@@ -190,6 +190,6 @@
     </main>
     <dialog id="dialog" class="panel"><div id="content"></div></dialog>
     <script src="../shared/config.js"></script>
-    <script type="module" src="./app/game.js?relay=1"></script>
+    <script type="module" src="./app/game.js?relay=2"></script>
   </body>
 </html>

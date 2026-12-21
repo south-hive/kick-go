@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "lovesick",
+  "title": "Lovesick",
+  "artist": "채령",
+  "source": "https://raw.githubusercontent.com/south-hive/kick-go/media/lovesick-preview/lovesick.mp3",
+  "credit": "https://www.melon.com/song/detail.htm?songId=603858068",
+  "seconds": 190.1715,
+  "volume": 0.36,
+  "performance": {
+    "id": "lee-35",
+    "file": "./lovesick-lee-v1.webm",
+    "preview": 104,
+    "width": 234,
+    "height": 288
+  }
+}
