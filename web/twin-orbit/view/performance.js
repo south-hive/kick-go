@@ -1,3 +1,4 @@
+import { relayStage } from './relay.js'
 import { danceFrame, bandFrame } from './dance.js'
 
 // A pre-rendered pose atlas keeps the original Radio model off the game thread.
@@ -12,7 +13,21 @@ export function rosePerformance() {
   actor.setAttribute('aria-label','장미 신사')
   arena.append(actor)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  let info, lastFrame
+  const relay = relayStage(actor)
+  let info, lastFrame, preview
+  function lobby(enabled) {
+    cancelAnimationFrame(preview)
+    relay.stop()
+    if (!enabled || reduced.matches) return
+    const box = document.querySelector('#roseIntro .roseStage')
+    const start = performance.now()
+    function loop(now) {
+      if (reduced.matches) { relay.stop(); return }
+      relay.update(box, (104 + (now-start)/1000) % 190.1715, true)
+      preview = requestAnimationFrame(loop)
+    }
+    loop(start)
+  }
   function place() {
     if (!info?.isConnected || !arena.offsetWidth) return
     const rect = arena.getBoundingClientRect()
@@ -38,7 +53,7 @@ export function rosePerformance() {
   const observer = new ResizeObserver(place)
   window.addEventListener('resize', place)
   window.addEventListener('orbit-layout', () => requestAnimationFrame(place))
-  return (style, seconds, track) => {
+  function perform(style, seconds, track, relayTime, playing) {
     if (!info?.isConnected) {
       info = document.querySelector('#p0 .info')
       if (!info) return
@@ -50,6 +65,8 @@ export function rosePerformance() {
       actor.dataset.style = style
       lastFrame = null
     }
+    if (relayTime !== null && !reduced.matches) relay.update(actor, relayTime, playing)
+    else relay.stop()
     const dance = style === 'pop' ? danceFrame(seconds) : null
     const band = !dance && track ? bandFrame(track, seconds) : null
     const part = dance ? (dance.hook ? 'hook' : 'free') : band?.part ?? ''
@@ -63,4 +80,7 @@ export function rosePerformance() {
     lastFrame = frame
     actor.style.backgroundPosition = (frame%8)*100/7 + '% ' + Math.floor(frame/8)*100/(rows-1) + '%'
   }
+  perform.lobby = lobby
+  perform.pause = relay.pause
+  return perform
 }

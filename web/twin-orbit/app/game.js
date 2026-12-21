@@ -11,7 +11,7 @@ import { goalFor, ROOM_FLAGS, loadRules, rulesFor, setForFlags, nextSeed } from 
 import { attackSound } from '../audio/attack.js'
 import { attackDemo } from '../game/attack-demo.js'
 import { attachEffects } from '../view/effects.js?launcher=1'
-import { createPresentation } from '../stages/presentation.js?shuffle=1'
+import { createPresentation } from '../stages/presentation.js?relay=1'
 import { connectControls } from '../input/controls.js?launcher=1'
 import { getAudio, unlock, sound } from '../audio/audio.js'
 import { keyProfiles, createInput } from '../input/input.js?burst=1'

@@ -1,7 +1,7 @@
 import { createStageDirector, options, tracks, durationText } from './stages.js?shuffle=1'
 import { sky } from './space.js?race=1'
-import { createShow } from './show.js'
-import { rosePerformance } from '../view/performance.js'
+import { createShow } from './show.js?relay=1'
+import { rosePerformance } from '../view/performance.js?relay=1'
 import { soundtrack, prepareTrack, trackSeconds } from '../audio/music.js?race=1'
 
 // Coordinates the three independent presentation channels. Nothing here writes match data.
@@ -26,6 +26,7 @@ export function createPresentation({ preferences, save, getAudio, isAudible, isP
     },
   })
   function play(track, reset) {
+    if (reset || !isPlaying()) perform.pause()
     const external = show.use(opening ? 'lovesick' : track, reset)
     return soundtrack(getAudio(), isAudible() && !external, reset, track).catch(console.error)
   }
@@ -74,12 +75,14 @@ export function createPresentation({ preferences, save, getAudio, isAudible, isP
   }
   addEventListener('resize', () => sky(opening ? 'coast' : director.scene.sky))
   director.begin(60)
+  perform.lobby(show.concert)
   return {
     get blocks() {
       return skin
     },
     music: (reset = false) => play(director.scene.music, reset),
     begin(hz, seed, match = false) {
+      perform.lobby(!match && show.concert)
       rate = hz
       started = elapsed = playlistStart = 0
       matchSeed = seed
@@ -96,7 +99,7 @@ export function createPresentation({ preferences, save, getAudio, isAudible, isP
       const special = opening || (show.selected && track === 'coast')
       const style = !opening && track === 'snow' ? 'folk' : special && show.dance ? 'pop' : 'air'
       const time = (special ? show.seconds : trackSeconds(track)) ?? (tick-started)/rate
-      perform(style, time, special ? null : track)
+      perform(style, time, special ? null : track, show.relayTime, isPlaying() && show.running)
     },
     settings() {
       const user = director.preferences
@@ -129,7 +132,7 @@ export function createPresentation({ preferences, save, getAudio, isAudible, isP
         '</p>' +
         '<details class="themes"><summary>스테이지 설정</summary><div>' +
         rows.join('') +
-        '</div><small>음원을 지정하면 Lovesick으로 시작합니다. 내장곡 여섯 곡은 한 번씩 듣고 다시 섞습니다.　<a style="color:var(--mint)" href="./listen.html?track=' +
+        '</div><small>첫 곡은 Lovesick입니다. 내 음원을 선택하면 영상 없이 춤과 음악을 재생합니다. 내장곡 여섯 곡은 한 번씩 듣고 다시 섞습니다.　<a style="color:var(--mint)" href="./listen.html?track=' +
         director.scene.music +
         '" target="_blank" rel="noopener">여섯 곡 듣기 ↗</a></small></details>' + show.settings
       )

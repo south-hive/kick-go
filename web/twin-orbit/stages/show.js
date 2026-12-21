@@ -38,13 +38,18 @@ export function youtube() {
 export function createShow({ preferences, save, isPlaying, isAudible, fallback, ended }) {
   const $ = id => document.getElementById(id)
   const query = new URLSearchParams(location.search)
+  // Hosted play opens with Lovesick. Local practice stays offline by default.
+  const concert = query.has('concert') ? query.get('concert') === 'lovesick'
+    : location.protocol === 'https:' && !query.has('stage')
   const mode = query.get('show') || preferences.openingMode
-  let choice = mode === 'video' ? 'video' : 'dance'
+  let choice = !concert && mode === 'video' ? 'video' : 'dance'
   let id = valid(preferences.clip) ? preferences.clip : mv
   const audio = openingAudio(() => {
     choice = 'dance'
     save({openingMode: choice, clip: id})
   })
+  if (concert) $('openingStatus').textContent = '음원 선택 또는 대전 시작 시 YouTube 공연 재생'
+  const guestVideo = () => concert && choice === 'dance' && !audio.url
   let opening = false
   let player, ready, file, media, generation = 0, active = false, failed = false
   const screen = document.createElement('section')
@@ -123,10 +128,10 @@ export function createShow({ preferences, save, isPlaying, isAudible, fallback, 
   }
   function start() {
     const first = opening
-    const clip = first && id !== practice ? mv : id
+    const clip = first && guestVideo() ? 'XvISxn5u8jk' : first && id !== practice ? mv : id
     const job = ++generation
     active = true
-    if (first && choice === 'dance') {
+    if (first && choice === 'dance' && audio.url) {
       media = new Audio()
       media.id = 'roseAudio'
       media.volume = .36
@@ -147,7 +152,7 @@ export function createShow({ preferences, save, isPlaying, isAudible, fallback, 
       $('space').after(media)
       return
     }
-    $('game').dataset.screen = choice
+    $('game').dataset.screen = first && guestVideo() ? 'video' : choice
     screen.hidden = false
     const mount = document.createElement('div')
     const note = document.createElement('small')
@@ -179,7 +184,13 @@ export function createShow({ preferences, save, isPlaying, isAudible, fallback, 
     }).catch(() => error(job))
   }
   return {
-    get available() { return choice === 'video' || !!audio.url },
+    get available() { return choice === 'video' || !!audio.url || guestVideo() },
+    get concert() { return concert },
+    get relayTime() {
+      if (!opening || !active || choice !== 'dance') return null
+      if (media) return Math.abs(media.duration - 190.1715) < .65 ? media.currentTime : null
+      return ready && guestVideo() ? player.getCurrentTime() : null
+    },
     get selected() { return choice === 'video' && !!(file || (id !== mv && id !== practice)) },
     get enabled() { return choice !== 'off' },
     get running() { return media ? !media.paused : !!(ready && player.getPlayerState?.() === 1) },

@@ -12,7 +12,7 @@ function indexAssets(dir) {
     const file = path.posix.join(dir, item.name);
     if (item.isDirectory()) {
       indexAssets(file);
-    } else if (item.isFile() && (/\.(html|js|css|woff2|svg|png|mp3|wasm|orb|json)$/.test(file) ||
+    } else if (item.isFile() && (/\.(html|js|css|woff2|svg|png|mp3|webm|wasm|orb|json)$/.test(file) ||
                /(?:-LICENSE|music-credits)\.txt$/.test(file))) {
       files['/' + file] = file;
       if (item.name === 'index.html') files['/' + (dir ? dir + '/' : '')] = file;
@@ -24,7 +24,7 @@ const redirects = new Map(require('../../scripts/pages').legacyPages.map(name =>
 for (const url of Object.keys(files)) {
   if (url.length > 1 && url.endsWith('/')) redirects.set(url.slice(0, -1), url);
 }
-const binaryTypes = { '.mp3': 'audio/mpeg', '.wasm': 'application/wasm', '.orb': 'application/octet-stream', '.woff2': 'font/woff2', '.png': 'image/png' };
+const binaryTypes = { '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm', '.orb': 'application/octet-stream', '.woff2': 'font/woff2', '.png': 'image/png' };
 const types = { '.json': 'application/json', '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
 
 function createHttpServer() {
