@@ -35,7 +35,10 @@ export function relayStage(actor) {
       })
       .then(blob => {
         const url = URL.createObjectURL(blob)
-        video.addEventListener('loadeddata', () => URL.revokeObjectURL(url), { once:true })
+        // Later seeks still read from this URL. Keep it for the page lifetime.
+        addEventListener('pagehide', event => {
+          if (!event.persisted) URL.revokeObjectURL(url)
+        })
         video.src = url
       }).catch(fallback)
   }
